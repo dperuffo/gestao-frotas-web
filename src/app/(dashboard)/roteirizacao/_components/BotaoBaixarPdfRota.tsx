@@ -38,9 +38,9 @@ export function BotaoBaixarPdfRota({
         />
       }
       fileName={nomeArquivo}
-      className="btn-primary inline-block"
+      className="btn-exportar"
     >
-      {({ loading }) => (loading ? "Gerando PDF..." : "📄 Gerar PDF")}
+      {({ loading }) => (loading ? "Gerando PDF..." : "📄 Exportar PDF")}
     </PDFDownloadLink>
   );
 }

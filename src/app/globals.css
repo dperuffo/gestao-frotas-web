@@ -418,3 +418,12 @@ body {
 .dark .cartao-claro.cartao-claro :where(p, span, strong, div, small, li, td, th) {
   color: #1e293b;
 }
+
+/* Botões de exportação (PDF / Excel / CSV) — padrão único em todas as telas:
+   mesmo tamanho, ícone-emoji à esquerda e sempre agrupados lado a lado. */
+.btn-exportar {
+  @apply btn-secondary gap-1.5 whitespace-nowrap px-3 py-1.5 text-sm;
+}
+.grupo-exportar {
+  @apply inline-flex flex-wrap items-center gap-2;
+}

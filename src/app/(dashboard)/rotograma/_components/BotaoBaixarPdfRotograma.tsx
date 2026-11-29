@@ -45,9 +45,9 @@ export function BotaoBaixarPdfRotograma({
         />
       }
       fileName={nomeArquivo}
-      className="btn-primary inline-block"
+      className="btn-exportar"
     >
-      {({ loading }) => (loading ? "Gerando PDF..." : "📄 Baixar PDF")}
+      {({ loading }) => (loading ? "Gerando PDF..." : "📄 Exportar PDF")}
     </PDFDownloadLink>
   );
 }

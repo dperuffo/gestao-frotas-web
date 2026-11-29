@@ -1,5 +1,6 @@
 "use client";
 
+import { GrupoExportar, BotoesTabelaExportar } from "@/components/exportar/BotoesExportar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -651,21 +652,6 @@ function formatarValor(v: number, formato: Formato) {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-function baixarCsv(nomeArquivo: string, cabecalho: string[], linhas: (string | number)[][]) {
-  const escapar = (v: string | number) => {
-    const s = String(v);
-    return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const csv = [cabecalho.map(escapar).join(","), ...linhas.map((l) => l.map(escapar).join(","))].join("\n");
-  const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nomeArquivo;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 // Dropdown de checkboxes pra escolher 1+ métricas — trocado de <select> pra
 // isso porque um <select multiple> nativo exige ctrl/cmd+clique (nada óbvio
 // pra quem não é técnico) e não dá pra ver quantas opções já estão marcadas
@@ -1106,13 +1092,11 @@ export function RelatoriosPersonalizados({
               {metricasAtuais.map((m) => m.label).join(", ")} por {dimensaoLabelAtual.toLowerCase()} — {resultado.length} grupo(s)
               {resultado.length > 25 ? " (mostrando os 25 maiores no gráfico)" : ""}
             </p>
-            <button
-              type="button"
-              onClick={() =>
-                baixarCsv(
-                  `relatorio_${fonte}_${dimensaoAtual.id}_${metricasAtuais.map((m) => m.id).join("-")}.csv`,
-                  [dimensaoLabelAtual, ...metricasAtuais.map((m) => m.label), "Nº de registros"],
-                  [
+<GrupoExportar>
+              <BotoesTabelaExportar
+                nomeBase={`relatorio_${fonte}_${dimensaoAtual.id}_${metricasAtuais.map((m) => m.id).join("-")}`}
+                cabecalho={[dimensaoLabelAtual, ...metricasAtuais.map((m) => m.label), "Nº de registros"]}
+                linhas={[
                     ...resultado.map((r) => [r.chave, ...metricasAtuais.map((m) => formatarValor(r.valores[m.id] ?? 0, m.formato)), r.qtdLinhas]),
                     ...(totalizadores
                       ? [
@@ -1128,13 +1112,8 @@ export function RelatoriosPersonalizados({
                           ],
                         ]
                       : []),
-                  ]
-                )
-              }
-              className="btn-secondary text-sm"
-            >
-              ⬇️ Exportar CSV
-            </button>
+                  ]}
+              />
             <BotaoBaixarPdfPersonalizadoLazy
               nomeArquivo={`relatorio_personalizado_${fonte}_${dimensaoAtual.id}_${metricasAtuais.map((m) => m.id).join("-")}.pdf`}
               nomeEmpresa={nomeEmpresa}
@@ -1170,6 +1149,7 @@ export function RelatoriosPersonalizados({
                   : []),
               ]}
             />
+            </GrupoExportar>
           </div>
 
           {tipoGrafico === "pie" && metricasAtuais.length > 1 && (

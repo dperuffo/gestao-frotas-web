@@ -18,9 +18,9 @@ export function BotaoBaixarPdfAssistente({
     <PDFDownloadLink
       document={<AssistentePdf mensagens={mensagens} geradoEm={geradoEm} usuarioEmail={usuarioEmail} />}
       fileName={`assistente-fni-conversa-${Date.now()}.pdf`}
-      className="btn-secondary inline-block text-sm"
+      className="btn-exportar"
     >
-      {({ loading }) => (loading ? "Gerando PDF..." : "📄 Baixar conversa em PDF")}
+      {({ loading }) => (loading ? "Gerando PDF..." : "📄 Exportar PDF")}
     </PDFDownloadLink>
   );
 }

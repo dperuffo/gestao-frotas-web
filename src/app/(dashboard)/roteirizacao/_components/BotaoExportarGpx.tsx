@@ -36,7 +36,7 @@ export function BotaoExportarGpx({
   }
 
   return (
-    <button type="button" className="btn-secondary" onClick={exportar}>
+    <button type="button" className="btn-exportar" onClick={exportar}>
       🗺️ Exportar GPX
     </button>
   );

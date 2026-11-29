@@ -104,12 +104,12 @@ export function BotaoExportarTabela({
   }
 
   return (
-    <div className="flex gap-2">
-      <button type="button" onClick={exportarPdf} disabled={gerandoPdf} className="btn-secondary text-sm">
+    <div className="grupo-exportar">
+      <button type="button" onClick={exportarPdf} disabled={gerandoPdf} className="btn-exportar">
         {gerandoPdf ? "Gerando PDF..." : "📄 Exportar PDF"}
       </button>
-      <button type="button" onClick={exportarXlsx} disabled={gerandoXlsx} className="btn-secondary text-sm">
-        {gerandoXlsx ? "Gerando XLSX..." : "📊 Exportar XLSX"}
+      <button type="button" onClick={exportarXlsx} disabled={gerandoXlsx} className="btn-exportar">
+        {gerandoXlsx ? "Gerando Excel..." : "📊 Exportar Excel"}
       </button>
     </div>
   );

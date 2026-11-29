@@ -35,9 +35,9 @@ export function BotaoBaixarPdfExecutivo({
         />
       }
       fileName={nomeArquivo}
-      className="btn-primary inline-block"
+      className="btn-exportar"
     >
-      {({ loading }) => (loading ? "Gerando PDF..." : "📄 Baixar PDF Executivo")}
+      {({ loading }) => (loading ? "Gerando PDF..." : "📄 Exportar PDF")}
     </PDFDownloadLink>
   );
 }

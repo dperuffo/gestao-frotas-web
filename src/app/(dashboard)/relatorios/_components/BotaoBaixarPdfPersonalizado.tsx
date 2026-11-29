@@ -85,7 +85,7 @@ export function BotaoBaixarPdfPersonalizado({
   }
 
   return (
-    <button type="button" onClick={baixarPdf} disabled={gerando} className="btn-secondary text-sm">
+    <button type="button" onClick={baixarPdf} disabled={gerando} className="btn-exportar">
       {gerando ? "Gerando PDF..." : "📄 Exportar PDF"}
     </button>
   );

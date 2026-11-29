@@ -171,11 +171,11 @@ export function BotaoGerarCardPng({
   return (
     <div>
       <div className="flex gap-2">
-        <button type="button" className="btn-secondary" onClick={gerar}>
+        <button type="button" className="btn-exportar" onClick={gerar}>
           📤 Gerar Card
         </button>
         {pronto && (
-          <button type="button" className="btn-secondary" onClick={baixar}>
+          <button type="button" className="btn-exportar" onClick={baixar}>
             ⬇️ Baixar PNG
           </button>
         )}
