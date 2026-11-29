@@ -87,7 +87,7 @@ export function AjudaIcon({ chave, className }: { chave: string; className?: str
             />
             <div
               style={{ top: posicao.top, left: posicao.left, width: LARGURA_CARD }}
-              className="fixed z-50 rounded-lg border border-slate-200 bg-white p-3 text-left normal-case shadow-lg"
+              className="fixed z-50 rounded-lg border border-slate-200 bg-white dark:bg-slate-800 p-3 text-left normal-case shadow-lg"
             >
               <p className="text-xs font-semibold text-slate-900">{item.titulo}</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.texto}</p>

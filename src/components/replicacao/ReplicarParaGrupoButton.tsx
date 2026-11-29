@@ -70,7 +70,7 @@ export function ReplicarParaGrupoButton({
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-xl bg-white shadow-xl">
+      <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-xl bg-white dark:bg-slate-800 shadow-xl">
         <div className="flex items-center justify-between rounded-t-xl bg-frota-700 px-6 py-4 text-white">
           <h2 className="text-base font-semibold">Replicar para o grupo</h2>
           <button type="button" onClick={fechar} aria-label="Fechar" className="text-white/80 hover:text-white">

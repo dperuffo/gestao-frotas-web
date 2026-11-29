@@ -40,7 +40,7 @@ export function CentralAjuda() {
 
       {aberto && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-frota-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-2xl">
+          <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 p-5 shadow-2xl">
             <h2 className="text-sm font-semibold text-slate-900">Central de Ajuda</h2>
             <p className="mt-2 text-sm text-slate-600">
               Em quase todo indicador e painel do sistema, procure o ícone{" "}

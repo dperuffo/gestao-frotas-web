@@ -112,7 +112,7 @@ export function TourOverlay({
   return (
     <>
       <div style={estiloSpotlight} />
-      <div style={estiloBalao} className="w-80 rounded-xl border border-frota-500/30 bg-white p-4 shadow-2xl">
+      <div style={estiloBalao} className="w-80 rounded-xl border border-frota-500/30 bg-white dark:bg-slate-800 p-4 shadow-2xl">
         <p className="text-xs font-semibold uppercase tracking-wide text-frota-600">
           Passo {indice + 1} de {total}
         </p>
