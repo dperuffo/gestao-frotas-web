@@ -376,16 +376,16 @@ body {
   stroke: #334155;
 }
 
-/* ===== Modo escuro — realces em laranja (frota) e hovers claros =====
+/* ===== Modo escuro — realces (frota = cinza-azulado) e hovers claros =====
    Linhas selecionadas/hover usavam bg-frota-50 (quase branco): no escuro vira "tarja
-   branca" com texto claro. Troca por um laranja translúcido; hovers claros idem. */
-.dark .bg-frota-50:not([class*="dark:bg-"]){background-color:rgb(222 96 36 / .16)}
-.dark .bg-frota-100:not([class*="dark:bg-"]){background-color:rgb(222 96 36 / .22)}
-.dark .bg-frota-50\/60:not([class*="dark:bg-"]){background-color:rgb(222 96 36 / .12)}
-.dark .bg-frota-50\/40:not([class*="dark:bg-"]){background-color:rgb(222 96 36 / .1)}
-.dark .hover\:bg-frota-50\/60:hover:not([class*="dark:hover:bg-"]){background-color:rgb(222 96 36 / .14)}
-.dark .hover\:bg-frota-50:hover:not([class*="dark:hover:bg-"]){background-color:rgb(222 96 36 / .16)}
-.dark .hover\:bg-frota-100:hover:not([class*="dark:hover:bg-"]){background-color:rgb(222 96 36 / .22)}
+   branca" com texto claro. Troca por um cinza-azulado translúcido; hovers claros idem. */
+.dark .bg-frota-50:not([class*="dark:bg-"]){background-color:rgb(100 116 139 / .16)}
+.dark .bg-frota-100:not([class*="dark:bg-"]){background-color:rgb(100 116 139 / .22)}
+.dark .bg-frota-50\/60:not([class*="dark:bg-"]){background-color:rgb(100 116 139 / .12)}
+.dark .bg-frota-50\/40:not([class*="dark:bg-"]){background-color:rgb(100 116 139 / .1)}
+.dark .hover\:bg-frota-50\/60:hover:not([class*="dark:hover:bg-"]){background-color:rgb(100 116 139 / .14)}
+.dark .hover\:bg-frota-50:hover:not([class*="dark:hover:bg-"]){background-color:rgb(100 116 139 / .16)}
+.dark .hover\:bg-frota-100:hover:not([class*="dark:hover:bg-"]){background-color:rgb(100 116 139 / .22)}
 .dark .hover\:bg-slate-50:hover:not([class*="dark:hover:bg-"]){background-color:rgb(71 85 105 / .3)}
 .dark .hover\:bg-slate-100:hover:not([class*="dark:hover:bg-"]){background-color:rgb(71 85 105 / .3)}
 .dark .hover\:bg-slate-100\/70:hover:not([class*="dark:hover:bg-"]){background-color:rgb(71 85 105 / .3)}
@@ -401,3 +401,12 @@ body {
 .dark .hover\:bg-amber-50:hover:not([class*="dark:hover:bg-"]){background-color:rgb(245 158 11 / .18)}
 .dark .hover\:bg-amber-100:hover:not([class*="dark:hover:bg-"]){background-color:rgb(245 158 11 / .18)}
 .dark .hover\:bg-amber-100\/70:hover:not([class*="dark:hover:bg-"]){background-color:rgb(245 158 11 / .18)}
+
+/* Textos na cor da marca (frota = cinza-azulado escuro) ficam ilegíveis no escuro. */
+.dark .text-frota-600:not([class*="dark:text-"]),
+.dark .text-frota-700:not([class*="dark:text-"]) { color: #cbd5e1; }
+.dark .text-frota-800:not([class*="dark:text-"]),
+.dark .text-frota-900:not([class*="dark:text-"]),
+.dark .text-frota-950:not([class*="dark:text-"]) { color: #f1f5f9; }
+.dark .fill-frota-500:not([class*="dark:fill-"]),
+.dark .text-frota-500:not([class*="dark:text-"]) { color: #94a3b8; fill: #94a3b8; }
