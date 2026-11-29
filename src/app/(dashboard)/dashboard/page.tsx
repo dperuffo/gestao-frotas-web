@@ -243,6 +243,22 @@ export default async function DashboardPage({
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
+        // KPIs de governança (KMV-315): frota ativa, qualidade do hodômetro e desvios de abastecimento.
+        rpcCacheado(supabase, usuarioId, "cliente_frota_ativa", {
+          p_empresa_id: empresaSelecionada,
+          p_data_inicio: dataInicioInd,
+          p_data_fim: dataFimInd,
+        }),
+        rpcCacheado(supabase, usuarioId, "cliente_qualidade_hodometro", {
+          p_empresa_id: empresaSelecionada,
+          p_data_inicio: dataInicioInd,
+          p_data_fim: dataFimInd,
+        }),
+        rpcCacheado(supabase, usuarioId, "cliente_desvios_abastecimento", {
+          p_empresa_id: empresaSelecionada,
+          p_data_inicio: dataInicioInd,
+          p_data_fim: dataFimInd,
+        }),
       ] as const : null;
 
   // Fase 27.70 — pedido do Daniel: mesma seção "Ajustes de abastecimento" do
@@ -491,7 +507,7 @@ export default async function DashboardPage({
   // Os outros 7 indicadores (painéis avançados) NÃO bloqueiam a página: viram
   // uma promessa lida dentro de <SecaoIndicadoresAvancados> sob Suspense.
   const promessaAvancados = grupo2
-    ? Promise.all([grupo2[2], grupo2[3], grupo2[4], grupo2[5], grupo2[6], grupo2[7], grupo2[9], grupo2[11], grupo2[12], grupo2[13]])
+    ? Promise.all([grupo2[2], grupo2[3], grupo2[4], grupo2[5], grupo2[6], grupo2[7], grupo2[9], grupo2[11], grupo2[12], grupo2[13], grupo2[14], grupo2[15], grupo2[16]])
     : null;
 
   const totaisCentroCusto = (indicadoresCentroCusto ?? []).reduce(
@@ -588,6 +604,9 @@ export default async function DashboardPage({
     { chave: "dashboard.saving_anp", titulo: "10. Preço pago vs. referência ANP" },
     { chave: "dashboard.mix_combustiveis", titulo: "11. Mix de combustíveis" },
     { chave: "dashboard.nao_autorizadas", titulo: "12. Não autorizadas por motivo" },
+    { chave: "dashboard.frota_ativa", titulo: "13. Frota ativa" },
+    { chave: "dashboard.qualidade_hodometro", titulo: "14. Qualidade do hodômetro" },
+    { chave: "dashboard.desvios_abastecimento", titulo: "15. Desvios de abastecimento" },
   ];
 
   return (

@@ -153,3 +153,8 @@ continua ruim depois do ajuste já aplicado.
 - Limites: lista mostra até 500 linhas por grupo (o resto vira contagem); reenvio até 1.000 linhas.
 - Feito também em Veículos, Motoristas, Centros de custo, Usuários e Abastecimentos: as linhas com erro voltam com os valores originais (`campos`); a tela (`CorrecaoImportacao`) separa Erros de Duplicidade (mensagens de registro já existente), permite editar e reenvia só essas linhas como uma mini-planilha pela MESMA importação (todas as validações continuam valendo). Ao reenviar, a linha original é atualizada na tabela de resultado.
 - Pendente: importação ANP (`importar-precos-anp`) e Pisos ANTT; palavras-chave de duplicidade (`lib/reenvioPlanilha.ts`) podem ser ajustadas se surgirem mensagens novas.
+
+## Painéis 13-15: Frota ativa, Qualidade do hodômetro, Desvios (KMV-315, 29/11/2026)
+- Feito (Dashboard web): RPCs `cliente_frota_ativa`, `cliente_qualidade_hodometro`, `cliente_desvios_abastecimento` (jsonb, testadas sob o limite de 8 s) e painéis 13, 14 e 15 (mês selecionado, ocultáveis em Configurar painéis).
+- Desvios: acima do tanque (margem 5%), consumo < 50% e > 180% da autonomia cadastrada (km/L pelo hodômetro anterior). São indícios, dependem de cadastro e hodômetro corretos; Arla/GNV ficam de fora.
+- Pendente: painéis equivalentes no PWA do Cliente; ajustar limiares por tipo de veículo se gerar muito falso positivo; Top 10 menores/postos, gasto projetado em R$ e R$ pendente de NF (itens restantes da matriz).

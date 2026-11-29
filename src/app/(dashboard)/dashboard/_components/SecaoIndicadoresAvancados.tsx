@@ -29,6 +29,9 @@ export type PromessaAvancados = Promise<
     R<"cliente_saving_anp">,
     R<"cliente_mix_combustiveis">,
     R<"cliente_nao_autorizadas_motivo">,
+    R<"cliente_frota_ativa">,
+    R<"cliente_qualidade_hodometro">,
+    R<"cliente_desvios_abastecimento">,
   ]
 >;
 
@@ -86,6 +89,9 @@ export async function SecaoIndicadoresAvancados({
     { data: savingAnp },
     { data: mixCombustiveis },
     { data: naoAutorizadas },
+    { data: frotaAtivaRaw },
+    { data: hodometroRaw },
+    { data: desviosRaw },
   ] = await promessa;
   const paineisOcultosSet = new Set(paineisOcultos);
 
@@ -274,6 +280,27 @@ export async function SecaoIndicadoresAvancados({
   const naoAutTotal = naoAutLinhas.reduce((s, l) => s + l.qtd, 0);
   const naoAutBase = naoAutLinhas[0]?.total_periodo ?? 0;
   const naoAutMax = Math.max(1, ...naoAutLinhas.map((l) => l.qtd));
+
+  // ---- Painéis 13 a 15: governança operacional (frota ativa, hodômetro, desvios) ----
+  type FrotaAtiva = {
+    cadastrados: number; ativos: number; fora_cadastro: number; motoristas: number; postos: number; transacoes: number;
+    sem_abastecimento_total: number; sem_abastecimento: { placa: string; marca: string | null; modelo: string | null; ultimo: string | null }[];
+  };
+  type QualidadeHodometro = { total: number; sem_hodometro: number; itens: { dim: string; chave: string; total: number; sem: number }[] };
+  type Desvios = {
+    avaliados: number; sem_cadastro_tanque: number; resumo: Record<string, number>; litros_acima_tanque: number;
+    itens: { tipo: string; placa: string; motorista: string | null; posto: string | null; dia: string; litros: number; tanque: number | null; autonomia: number | null; km_l: number | null; severidade: number; marca: string | null; modelo: string | null }[];
+  };
+  const frotaAtiva = (frotaAtivaRaw as unknown as FrotaAtiva | null) ?? null;
+  const qualidadeHod = (hodometroRaw as unknown as QualidadeHodometro | null) ?? null;
+  const desvios = (desviosRaw as unknown as Desvios | null) ?? null;
+  const pctSemHod = qualidadeHod && qualidadeHod.total > 0 ? (qualidadeHod.sem_hodometro / qualidadeHod.total) * 100 : 0;
+  const ROTULO_DIM: Record<string, string> = { origem: "Por origem do dado", posto: "Por posto", placa: "Por veículo", motorista: "Por motorista" };
+  const ROTULO_DESVIO: Record<string, { titulo: string; dica: string }> = {
+    acima_tanque: { titulo: "Litros acima da capacidade do tanque", dica: "Abasteceu mais do que cabe no tanque cadastrado (margem de 5%)." },
+    consumo_abaixo: { titulo: "Consumo muito abaixo do esperado", dica: "km/L menor que 50% da autonomia do cadastro: pode indicar abastecimento acima do necessário." },
+    consumo_acima: { titulo: "Consumo acima do possível", dica: "km/L maior que 180% da autonomia: costuma ser hodômetro digitado errado." },
+  };
 
   return (
     <>
@@ -570,6 +597,192 @@ export async function SecaoIndicadoresAvancados({
                 ))}
               </div>
             </>
+          )}
+        </div>
+      )}
+
+      {!paineisOcultosSet.has("dashboard.frota_ativa") && (
+        <div className="card p-4">
+          <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
+            13. Frota ativa — {opcoesMes.find((o) => o.ano === indAno && o.mes === indMes)?.label ?? ""}
+          </h3>
+          <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+            Quantos veículos, motoristas e postos realmente movimentaram o período, frente ao que está cadastrado. Veículos cadastrados sem nenhum abastecimento merecem revisão (parados, vendidos, sem uso do cartão).
+          </p>
+          {!frotaAtiva ? (
+            <p className="text-sm text-slate-400">Sem dados no período.</p>
+          ) : (
+            <>
+              <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Veículos ativos</p>
+                  <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">
+                    {frotaAtiva.ativos} <span className="text-sm font-normal text-slate-500">de {frotaAtiva.cadastrados}</span>
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {frotaAtiva.cadastrados > 0 ? ((frotaAtiva.ativos / frotaAtiva.cadastrados) * 100).toFixed(0) : 0}% da frota cadastrada
+                  </p>
+                </div>
+                <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Motoristas ativos</p>
+                  <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">{frotaAtiva.motoristas}</p>
+                </div>
+                <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Postos utilizados</p>
+                  <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">{frotaAtiva.postos}</p>
+                </div>
+                <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Transações</p>
+                  <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">{frotaAtiva.transacoes}</p>
+                  {frotaAtiva.fora_cadastro > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">{frotaAtiva.fora_cadastro} placa(s) sem cadastro</p>}
+                </div>
+              </div>
+              {frotaAtiva.sem_abastecimento_total > 0 && (
+                <details>
+                  <summary className="cursor-pointer text-sm font-medium text-slate-700 dark:text-slate-300">
+                    {frotaAtiva.sem_abastecimento_total} veículo(s) cadastrado(s) sem abastecimento no período (mostrando os 30 com uso mais recente)
+                  </summary>
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="text-xs uppercase text-slate-500 dark:text-slate-400">
+                        <tr>
+                          <th className="py-2 pr-3">Placa</th>
+                          <th className="py-2 pr-3">Veículo</th>
+                          <th className="py-2">Último abastecimento</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                        {frotaAtiva.sem_abastecimento.map((v) => (
+                          <tr key={v.placa}>
+                            <td className="py-2 pr-3 text-slate-700 dark:text-slate-300">{v.placa}</td>
+                            <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">{[v.marca, v.modelo].filter(Boolean).join(" ") || "—"}</td>
+                            <td className="py-2 text-slate-600 dark:text-slate-300">{v.ultimo ? v.ultimo.split("-").reverse().join("/") : "nunca"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {!paineisOcultosSet.has("dashboard.qualidade_hodometro") && (
+        <div className="card p-4">
+          <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
+            14. Qualidade do hodômetro — {opcoesMes.find((o) => o.ano === indAno && o.mes === indMes)?.label ?? ""}
+          </h3>
+          <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+            Sem hodômetro não há km/L nem custo por km confiáveis. Mostra quantos abastecimentos chegaram sem a leitura (Arla e GNV ficam de fora) e onde cobrar a captura.
+          </p>
+          {!qualidadeHod || qualidadeHod.total === 0 ? (
+            <p className="text-sm text-slate-400">Sem abastecimentos no período.</p>
+          ) : (
+            <>
+              <p className="mb-3 text-sm text-slate-700 dark:text-slate-300">
+                <strong className={pctSemHod > 50 ? "text-amber-700 dark:text-amber-400" : ""}>{pctSemHod.toFixed(1).replace(".", ",")}%</strong> dos {qualidadeHod.total} abastecimentos vieram sem hodômetro ({qualidadeHod.sem_hodometro}).
+              </p>
+              <div className="grid gap-6 lg:grid-cols-2">
+                {(["origem", "posto", "placa", "motorista"] as const).map((dim) => {
+                  const itens = qualidadeHod.itens.filter((i) => i.dim === dim);
+                  if (itens.length === 0) return null;
+                  return (
+                    <div key={dim}>
+                      <p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">{ROTULO_DIM[dim]} (os que mais deixaram de informar)</p>
+                      <div className="space-y-2">
+                        {itens.map((i) => {
+                          const p = i.total > 0 ? (i.sem / i.total) * 100 : 0;
+                          return (
+                            <div key={i.chave}>
+                              <div className="mb-0.5 flex items-baseline justify-between gap-2 text-sm">
+                                <span className="truncate text-slate-700 dark:text-slate-300">{i.chave}</span>
+                                <span className="shrink-0 tabular-nums text-slate-600 dark:text-slate-300">
+                                  {i.sem}/{i.total} · <strong>{p.toFixed(0)}%</strong>
+                                </span>
+                              </div>
+                              <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+                                <div className="h-full rounded-full bg-amber-500" style={{ width: `${Math.max(p, 2)}%` }} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {!paineisOcultosSet.has("dashboard.desvios_abastecimento") && (
+        <div className="card p-4">
+          <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
+            15. Desvios de abastecimento — {opcoesMes.find((o) => o.ano === indAno && o.mes === indMes)?.label ?? ""}
+          </h3>
+          <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+            Abastecimentos atípicos cruzando capacidade do tanque e autonomia do cadastro do veículo. São indícios para conferir, não prova de irregularidade: dependem de tanque, autonomia e hodômetro corretos.
+          </p>
+          {!desvios || desvios.avaliados === 0 ? (
+            <p className="text-sm text-slate-400">Sem abastecimentos no período.</p>
+          ) : desvios.itens.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              Nenhum desvio encontrado em {desvios.avaliados} abastecimentos avaliados.
+              {desvios.sem_cadastro_tanque > 0 ? ` ${desvios.sem_cadastro_tanque} sem tanque cadastrado não puderam ser avaliados.` : ""}
+            </p>
+          ) : (
+            <div className="space-y-5">
+              <p className="text-xs text-slate-500">
+                {desvios.avaliados} abastecimentos avaliados
+                {desvios.sem_cadastro_tanque > 0 ? ` · ${desvios.sem_cadastro_tanque} sem tanque cadastrado (não avaliados no tanque)` : ""}
+                {desvios.litros_acima_tanque > 0 ? ` · ${Math.round(desvios.litros_acima_tanque)} L acima da capacidade` : ""}
+              </p>
+              {(["acima_tanque", "consumo_abaixo", "consumo_acima"] as const).map((tipo) => {
+                const itens = desvios.itens.filter((i) => i.tipo === tipo);
+                if (itens.length === 0) return null;
+                return (
+                  <div key={tipo}>
+                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                      {ROTULO_DESVIO[tipo].titulo} ({desvios.resumo[tipo] ?? itens.length})
+                    </p>
+                    <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">{ROTULO_DESVIO[tipo].dica} Mostrando os {itens.length} mais graves.</p>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="text-xs uppercase text-slate-500 dark:text-slate-400">
+                          <tr>
+                            <th className="py-2 pr-3">Data</th>
+                            <th className="py-2 pr-3">Placa</th>
+                            <th className="py-2 pr-3">Motorista</th>
+                            <th className="py-2 pr-3">Posto</th>
+                            <th className="py-2 pr-3 text-right">Litros</th>
+                            <th className="py-2 pr-3 text-right">Tanque</th>
+                            <th className="py-2 pr-3 text-right">km/L</th>
+                            <th className="py-2 text-right">Autonomia</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                          {itens.map((i, idx) => (
+                            <tr key={`${tipo}-${idx}`}>
+                              <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">{i.dia.split("-").reverse().join("/")}</td>
+                              <td className="py-2 pr-3 text-slate-700 dark:text-slate-300">{i.placa}</td>
+                              <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">{i.motorista ?? "—"}</td>
+                              <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">{i.posto ?? "—"}</td>
+                              <td className="py-2 pr-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{i.litros.toFixed(1).replace(".", ",")}</td>
+                              <td className="py-2 pr-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{i.tanque ?? "—"}</td>
+                              <td className="py-2 pr-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{i.km_l != null ? i.km_l.toFixed(1).replace(".", ",") : "—"}</td>
+                              <td className="py-2 text-right tabular-nums text-slate-600 dark:text-slate-300">{i.autonomia ?? "—"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       )}
