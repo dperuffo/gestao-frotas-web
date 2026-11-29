@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AbasPaineis, Aba } from "./AbasPaineis";
 import { calcularPrevisaoConsumo } from "@/lib/previsaoConsumo";
 import type { Database } from "@/types/database.types";
 import { AjudaIcon } from "@/components/ajuda/AjudaIcon";
@@ -339,7 +340,8 @@ export async function SecaoIndicadoresAvancados({
   const rotuloMesPainel = opcoesMes.find((o) => o.ano === indAno && o.mes === indMes)?.label ?? "";
 
   return (
-    <>
+    <AbasPaineis>
+<Aba id="precos">
             {!paineisOcultosSet.has("dashboard.variacao_precos") && (
               <div className="card p-4">
                 <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">1. Variação de preços por combustível <AjudaIcon chave="dashboard.variacao_precos" /></h3>
@@ -349,7 +351,9 @@ export async function SecaoIndicadoresAvancados({
                 <GraficoVariacaoPrecosLazy dados={variacaoPrecos ?? []} />
               </div>
             )}
+</Aba>
 
+<Aba id="consumo">
             {!paineisOcultosSet.has("dashboard.consumo_diario") && (
               <div className="card p-4">
                 <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">2. Previsão de consumo — {opcoesMes.find((o) => o.ano === indAno && o.mes === indMes)?.label} <AjudaIcon chave="dashboard.consumo_diario" /></h3>
@@ -372,14 +376,18 @@ export async function SecaoIndicadoresAvancados({
                 )}
               </div>
             )}
+</Aba>
 
+<Aba id="precos">
             {!paineisOcultosSet.has("dashboard.evolucao_preco_medio") && (
               <div className="card p-4">
                 <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">3. Evolução do preço médio por abastecimento (R$/L) <AjudaIcon chave="dashboard.evolucao_preco_medio" /></h3>
                 <GraficoEvolucaoPrecoMedioLazy dados={dadosPrecoMedio} />
               </div>
             )}
+</Aba>
 
+<Aba id="precos">
             {(!paineisOcultosSet.has("dashboard.volume_postos") || !paineisOcultosSet.has("dashboard.ranking_top5")) && (
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {!paineisOcultosSet.has("dashboard.volume_postos") && (
@@ -396,7 +404,9 @@ export async function SecaoIndicadoresAvancados({
                 )}
               </div>
             )}
+</Aba>
 
+<Aba id="frota">
             {!paineisOcultosSet.has("dashboard.ranking_veiculos") && (
               <div className="card p-4">
                 <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">6. Ranking de veículos — maior gasto no período <AjudaIcon chave="dashboard.ranking_veiculos" /></h3>
@@ -404,14 +414,18 @@ export async function SecaoIndicadoresAvancados({
                 <RankingGasto itens={itensRankingVeiculos} colunaExtra="Placa" />
               </div>
             )}
+</Aba>
 
+<Aba id="frota">
             {!paineisOcultosSet.has("dashboard.ranking_motoristas") && (
               <div className="card p-4">
                 <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">7. Ranking de motoristas — maior gasto no período <AjudaIcon chave="dashboard.ranking_motoristas" /></h3>
                 <RankingGasto itens={itensRankingMotoristas} colunaExtra="Motorista" />
               </div>
             )}
+</Aba>
 
+<Aba id="consumo">
             {!paineisOcultosSet.has("dashboard.eficiencia_veiculos") && (
               <div className="card p-4">
                 <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">8. Eficiência real por veículo <AjudaIcon chave="dashboard.eficiencia_veiculos" /></h3>
@@ -423,7 +437,9 @@ export async function SecaoIndicadoresAvancados({
                 <GraficoEficienciaVeiculosLazy dados={itensEficienciaVeiculos} />
               </div>
             )}
+</Aba>
 
+<Aba id="consumo">
             {!paineisOcultosSet.has("dashboard.desempenho_por_ativo") && (
               <div className="card p-4">
                 <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">9. Desempenho por marca/modelo/motor <AjudaIcon chave="dashboard.desempenho_por_ativo" /></h3>
@@ -434,6 +450,8 @@ export async function SecaoIndicadoresAvancados({
                 <TabelaDesempenhoPorAtivo dados={itensDesempenhoPorAtivo} />
               </div>
             )}
+</Aba>
+<Aba id="precos">
       {!paineisOcultosSet.has("dashboard.saving_anp") && (
         <div className="card p-4">
           <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -538,7 +556,9 @@ export async function SecaoIndicadoresAvancados({
           )}
         </div>
       )}
+</Aba>
 
+<Aba id="gasto">
       {!paineisOcultosSet.has("dashboard.mix_combustiveis") && (
         <div className="card p-4">
           <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -596,7 +616,9 @@ export async function SecaoIndicadoresAvancados({
           )}
         </div>
       )}
+</Aba>
 
+<Aba id="gasto">
       {!paineisOcultosSet.has("dashboard.nao_autorizadas") && (
         <div className="card p-4">
           <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -636,7 +658,9 @@ export async function SecaoIndicadoresAvancados({
           )}
         </div>
       )}
+</Aba>
 
+<Aba id="frota">
       {!paineisOcultosSet.has("dashboard.frota_ativa") && (
         <div className="card p-4">
           <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -704,7 +728,9 @@ export async function SecaoIndicadoresAvancados({
           )}
         </div>
       )}
+</Aba>
 
+<Aba id="consumo">
       {!paineisOcultosSet.has("dashboard.qualidade_hodometro") && (
         <div className="card p-4">
           <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -753,7 +779,9 @@ export async function SecaoIndicadoresAvancados({
           )}
         </div>
       )}
+</Aba>
 
+<Aba id="consumo">
       {!paineisOcultosSet.has("dashboard.desvios_abastecimento") && (
         <div className="card p-4">
           <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -822,7 +850,9 @@ export async function SecaoIndicadoresAvancados({
           )}
         </div>
       )}
+</Aba>
 
+<Aba id="frota">
       {!paineisOcultosSet.has("dashboard.rankings_extremos") && (
         <div className="card p-4">
           <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">16. Rankings: promotores e postos — {rotuloMesPainel}</h3>
@@ -882,7 +912,9 @@ export async function SecaoIndicadoresAvancados({
           )}
         </div>
       )}
+</Aba>
 
+<Aba id="gasto">
       {!paineisOcultosSet.has("dashboard.gasto_projecao") && (
         <div className="card p-4">
           <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">17. Gasto, volume e projeção — {rotuloMesPainel}</h3>
@@ -926,7 +958,9 @@ export async function SecaoIndicadoresAvancados({
           })()}
         </div>
       )}
+</Aba>
 
+<Aba id="gasto">
       {!paineisOcultosSet.has("dashboard.nf_pendente") && (
         <div className="card p-4">
           <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">18. Recolha de nota fiscal — {rotuloMesPainel}</h3>
@@ -952,7 +986,9 @@ export async function SecaoIndicadoresAvancados({
           })()}
         </div>
       )}
+</Aba>
 
+<Aba id="precos">
       {!paineisOcultosSet.has("dashboard.negociado_vs_nao") && (
         <div className="card p-4">
           <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">19. Posto negociado vs. não negociado — {rotuloMesPainel}</h3>
@@ -980,7 +1016,8 @@ export async function SecaoIndicadoresAvancados({
           )}
         </div>
       )}
+</Aba>
 
-    </>
+    </AbasPaineis>
   );
 }

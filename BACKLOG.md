@@ -162,4 +162,8 @@ continua ruim depois do ajuste já aplicado.
 ## KPIs restantes da matriz KMV-315 (painéis 16–19) + busca por CNPJ nos relatórios
 - Painéis 16 Rankings (menores veículos/motoristas, postos por gasto e índice de preço), 17 Gasto/volume/projeção, 18 Recolha de NF, 19 Negociado vs não negociado. RPCs: `cliente_rankings_extremos`, `cliente_gasto_projecao`, `cliente_nf_pendente`, `cliente_negociado_vs_nao`.
 - Relatórios "Performance por posto", "Score x Performance" e "Anomalias": coluna/linha de CNPJ formatado e busca incremental por nome ou CNPJ (`lib/buscaPosto.ts`, `components/BuscaPosto.tsx`).
-- Pendente: portar painéis 13–19 e a busca por CNPJ para o PWA Cliente (Flutter).
+- PWA Cliente: painéis 13–19 portados (`paineis_kmv2_provider.dart`, `paineis_kmv2_widgets.dart`). Os relatórios de postos não existem no PWA.
+
+## Dashboard em abas por assunto (web + PWA)
+- Abas: Preços e ANP (1, 3, 4, 5, 10, 19) · Consumo e eficiência (2, 8, 9, 14, 15) · Frota e pessoas (6, 7, 13, 16) · Gasto e fiscal (11, 12, 17, 18).
+- Web: `dashboard/_components/AbasPaineis.tsx` (aba lembrada em localStorage; painéis seguem renderizados no servidor). PWA: chips em `aba_indicadores_avancados.dart`.
