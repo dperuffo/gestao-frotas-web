@@ -64,17 +64,21 @@ export function LogoProvedor({
   const logo = logoDoProvedor(provedor);
   if (!logo) {
     // Parceiro sem logo cadastrada ainda — cai pro texto, não quebra a tela.
-    return <span className="text-sm font-medium text-slate-600">{provedor}</span>;
+    return <span className="text-sm font-medium text-slate-600 dark:text-slate-200">{provedor}</span>;
   }
+  // Modo escuro: várias logos são escuras/transparentes (Rede Frota, Valecard, Veloe)
+  // e somem no fundo escuro — então ganham uma "plaquinha" clara atrás.
   return (
-    <Image
-      src={logo.src}
-      alt={logo.nome}
-      title={logo.nome}
-      width={logo.width}
-      height={logo.height}
-      className={className}
-      unoptimized
-    />
+    <span className="inline-flex items-center rounded-md dark:bg-slate-100 dark:px-2 dark:py-1">
+      <Image
+        src={logo.src}
+        alt={logo.nome}
+        title={logo.nome}
+        width={logo.width}
+        height={logo.height}
+        className={className}
+        unoptimized
+      />
+    </span>
   );
 }

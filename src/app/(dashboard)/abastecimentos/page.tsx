@@ -426,7 +426,7 @@ export default async function AbastecimentosPage({
       {empresas.length > 1 && (
         <form className="mb-4 flex items-end gap-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Cliente</label>
+            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-300">Cliente</label>
             <select name="empresa" defaultValue={empresaSelecionada ?? ""} className="input text-sm">
               <option value="">Selecione um cliente...</option>
               {empresas.map((e) => (
@@ -443,7 +443,7 @@ export default async function AbastecimentosPage({
       )}
 
       {semClienteEscolhido && (
-        <p className="p-4 text-sm text-slate-500 dark:text-slate-400">Selecione um cliente acima para ver os abastecimentos dele.</p>
+        <p className="p-4 text-sm text-slate-500 dark:text-slate-300">Selecione um cliente acima para ver os abastecimentos dele.</p>
       )}
 
       {!semClienteEscolhido && (
@@ -496,7 +496,7 @@ export default async function AbastecimentosPage({
           um provedor específico, não tem logo própria. */}
       {provedoresOpcoes.length > 1 && (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-medium text-slate-500 dark:text-slate-400">Meio de pagamento:</span>
+          <span className="font-medium text-slate-500 dark:text-slate-300">Meio de pagamento:</span>
           <Link
             href={linkFiltro({ provedor: undefined })}
             className={`rounded-full px-3 py-1 font-medium ${!provedor ? "bg-frota-600 text-white" : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300"}`}
@@ -533,7 +533,7 @@ export default async function AbastecimentosPage({
       <div className="card overflow-x-auto">
         {error && <p className="p-4 text-sm text-red-600">Erro ao carregar abastecimentos: {error.message}</p>}
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs uppercase text-slate-500 dark:text-slate-400">
+          <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs uppercase text-slate-500 dark:text-slate-300">
             <tr>
               <th className="px-4 py-3">ID</th>
               <th className="px-4 py-3">Data</th>
