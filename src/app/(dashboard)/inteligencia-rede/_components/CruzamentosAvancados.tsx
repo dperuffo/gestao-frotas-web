@@ -603,7 +603,7 @@ function SeletorCombustivel({ opcoes, atual, onChange }: { opcoes: string[]; atu
 
 function CardDestaque({ titulo, valor, linha1, linha2, bg, borda }: { titulo: string; valor: string; linha1: string; linha2?: string; bg: string; borda: string }) {
   return (
-    <div className="rounded-lg border-l-4 p-3 text-sm" style={{ backgroundColor: bg, borderColor: borda }}>
+    <div className="cartao-claro rounded-lg border-l-4 p-3 text-sm" style={{ backgroundColor: bg, borderColor: borda }}>
       <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{titulo}</p>
       <p className="mt-0.5 text-lg font-semibold text-slate-900 dark:text-slate-100">{valor}</p>
       <p className="text-xs text-slate-600 dark:text-slate-300">{linha1}</p>

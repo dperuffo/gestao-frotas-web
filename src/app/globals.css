@@ -410,3 +410,11 @@ body {
 .dark .text-frota-950:not([class*="dark:text-"]) { color: #f1f5f9; }
 .dark .fill-frota-500:not([class*="dark:fill-"]),
 .dark .text-frota-500:not([class*="dark:text-"]) { color: #94a3b8; fill: #94a3b8; }
+
+/* Cartões com fundo claro definido por style inline (cores semânticas verde/âmbar/rosa,
+   ex.: Inteligência de Rede). Mantêm o fundo claro e forçam texto escuro no modo escuro,
+   senão herdam o texto claro do tema e somem. Cores inline (ex.: CV em verde) continuam. */
+.dark .cartao-claro,
+.dark .cartao-claro.cartao-claro :where(p, span, strong, div, small, li, td, th) {
+  color: #1e293b;
+}

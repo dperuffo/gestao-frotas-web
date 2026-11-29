@@ -345,7 +345,7 @@ export function EvolucaoTemporal({
                 {insightsTendencia && (
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     <div
-                      className="rounded-lg border-l-4 px-4 py-3 text-sm"
+                      className="cartao-claro rounded-lg border-l-4 px-4 py-3 text-sm"
                       style={{
                         backgroundColor: "#fff3f3",
                         borderColor: insightsTendencia.alta.pct > 0 ? "#E53935" : "#43A047",
@@ -359,7 +359,7 @@ export function EvolucaoTemporal({
                       no período (maior alta)
                     </div>
                     <div
-                      className="rounded-lg border-l-4 px-4 py-3 text-sm"
+                      className="cartao-claro rounded-lg border-l-4 px-4 py-3 text-sm"
                       style={{
                         backgroundColor: "#f3fff3",
                         borderColor: insightsTendencia.queda.pct < 0 ? "#43A047" : "#E53935",
@@ -424,7 +424,7 @@ export function EvolucaoTemporal({
                     const medalha = ["🥇", "🥈", "🥉"][i] ?? `#${i + 1}`;
                     const [bg, borda] = p.cvPct < 1 ? ["#E8F5E9", "#43A047"] : p.cvPct < 3 ? ["#FFF8E1", "#F57C00"] : ["#FCE4EC", "#E53935"];
                     return (
-                      <div key={p.cnpj} className="rounded-lg border p-3 text-xs" style={{ backgroundColor: bg, borderColor: borda }}>
+                      <div key={p.cnpj} className="cartao-claro rounded-lg border p-3 text-xs" style={{ backgroundColor: bg, borderColor: borda }}>
                         <p className="font-semibold text-slate-700 dark:text-slate-300">{medalha}</p>
                         <p className="mt-1 font-medium text-slate-800 dark:text-slate-100" title={p.razaoSocial}>
                           {truncar(p.razaoSocial, 22)}
