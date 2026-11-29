@@ -9,7 +9,7 @@ import { cancelarSolicitacaoAcao, decidirSolicitacaoAcao, marcarExecutadaAcao } 
 // componente só mostra o botão pra quem já enxerga a linha (RLS) e exibe
 // a mensagem de erro que a RPC devolver, sem tentar adivinhar aqui quem
 // tem ou não permissão.
-export function AcoesSolicitacao({ id, status }: { id: string; status: string }) {
+export function AcoesSolicitacao({ id, status, categoria }: { id: string; status: string; categoria?: string }) {
   const [pendente, iniciar] = useTransition();
   const [erro, setErro] = useState<string | undefined>();
 
@@ -67,10 +67,18 @@ export function AcoesSolicitacao({ id, status }: { id: string; status: string })
             </button>
           </>
         )}
-        {status === "aprovada" && (
+        {status === "aprovada" && categoria !== "manutencao" && (
           <button type="button" disabled={pendente} onClick={executar} className="btn-secondary text-xs">
             Marcar como executada
           </button>
+        )}
+        {/* Manutenção: a solicitação só vira "executada" sozinha, quando a manutenção é lançada
+            vinculada a ela (Manutenção Preditiva → placa → Registrar). Marcar à mão consumia a
+            aprovação sem registrar a manutenção. */}
+        {status === "aprovada" && categoria === "manutencao" && (
+          <span className="max-w-[200px] text-right text-xs text-slate-500 dark:text-slate-400">
+            Aprovada — lance a manutenção na tela do veículo para concluir.
+          </span>
         )}
         {(status === "pendente" || status === "aprovada") && (
           <button

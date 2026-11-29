@@ -217,7 +217,7 @@ export default async function AprovacoesPage({
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-slate-500 dark:text-slate-400">{formatarDataHoraBr(s.criado_em)}</td>
                     <td className="px-4 py-3">
-                      <AcoesSolicitacao id={s.id} status={s.status} />
+                      <AcoesSolicitacao id={s.id} status={s.status} categoria={s.categoria} />
                     </td>
                   </tr>
                 ))}

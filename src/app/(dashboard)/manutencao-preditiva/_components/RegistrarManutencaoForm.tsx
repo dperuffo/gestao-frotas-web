@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { registrarManutencaoAcao } from "../actions";
 import { ITENS_MANUTENCAO } from "@/lib/manutencaoPreditiva";
 
@@ -33,6 +34,7 @@ export function RegistrarManutencaoForm({
   const [sucesso, setSucesso] = useState(false);
   const [avisoFotos, setAvisoFotos] = useState<string | undefined>();
   const [isPending, startTransition] = useTransition();
+  const router = useRouter();
   const [custoTexto, setCustoTexto] = useState("");
   const [solicitacaoEscolhidaId, setSolicitacaoEscolhidaId] = useState("");
 
@@ -42,6 +44,15 @@ export function RegistrarManutencaoForm({
     () => solicitacoesAprovadas.filter((s) => s.valor >= (Number.isFinite(custoTotal) ? custoTotal : 0)),
     [solicitacoesAprovadas, custoTotal]
   );
+
+  // A lista de solicitações aprovadas vem do servidor no carregamento da página: se o usuário
+  // aprova em outra aba e volta, ela estaria velha. Recarrega ao voltar o foco para a aba.
+  useEffect(() => {
+    if (!precisaAprovacao) return;
+    const aoFocar = () => router.refresh();
+    window.addEventListener("focus", aoFocar);
+    return () => window.removeEventListener("focus", aoFocar);
+  }, [precisaAprovacao, router]);
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -171,13 +182,17 @@ export function RegistrarManutencaoForm({
             <p className="text-sm text-amber-700">
               Nenhuma solicitação aprovada disponível pra esse valor ainda.{" "}
               <Link
-                href={`/aprovacoes?empresa=${empresaId}&categoria=manutencao&valor=${custoTexto}&titulo=${encodeURIComponent(`Manutenção — ${placa}`)}`}
+                href={`/aprovacoes?empresa=${empresaId}&categoria=manutencao&valor=${Number.isFinite(custoTotal) ? custoTotal.toFixed(2).replace(".", ",") : ""}&titulo=${encodeURIComponent(`Manutenção — ${placa}`)}`}
                 className="font-medium underline"
                 target="_blank"
               >
                 Criar solicitação de aprovação
               </Link>{" "}
-              e volte aqui depois de aprovada.
+              e volte aqui depois de aprovada (a lista atualiza sozinha ao voltar).{" "}
+              <button type="button" onClick={() => router.refresh()} className="font-medium underline">
+                Atualizar agora
+              </button>
+              . Depois de aprovada, <strong>não</strong> marque como executada em Aprovações: o lançamento aqui faz isso.
             </p>
           )}
         </div>

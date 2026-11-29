@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { parseValorBr } from "@/lib/valorBr";
 
 // Fase Gestao-Controles (27/08/2026, pedido do Daniel: "gestao e controles
 // mais diretos" / item do roadmap "Fluxo de aprovação em múltiplos níveis")
@@ -22,7 +23,7 @@ export async function criarSolicitacaoAprovacaoAcao(
   const titulo = String(formData.get("titulo") ?? "").trim();
   const descricao = String(formData.get("descricao") ?? "").trim();
   const valorBruto = String(formData.get("valor") ?? "").trim();
-  const valor = Number(valorBruto.replace(/\./g, "").replace(",", "."));
+  const valor = parseValorBr(valorBruto);
 
   if (!empresaId) return { erro: "Selecione o cliente." };
   if (!titulo) return { erro: "Informe um título pra solicitação." };
