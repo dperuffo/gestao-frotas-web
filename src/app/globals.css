@@ -344,3 +344,34 @@ body {
 .dark .text-gray-800:not([class*="dark:text-"]){color:#f1f5f9}
 .dark .text-gray-900:not([class*="dark:text-"]){color:#f8fafc}
 .dark .text-gray-950:not([class*="dark:text-"]){color:#f8fafc}
+
+/* ===== Modo escuro — gráficos (Recharts) =====
+   O balão (tooltip) do Recharts nasce branco com texto de cor fixa; o cursor de hover
+   é cinza claro e os rótulos dos eixos/legenda ficam apagados no fundo escuro. */
+.dark .recharts-default-tooltip {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+}
+.dark .recharts-tooltip-label,
+.dark .recharts-tooltip-item,
+.dark .recharts-tooltip-item-name,
+.dark .recharts-tooltip-item-value,
+.dark .recharts-tooltip-item-separator,
+.dark .recharts-tooltip-item-unit {
+  color: #f1f5f9 !important;
+}
+.dark .recharts-tooltip-cursor {
+  fill: rgba(148, 163, 184, 0.15);
+  stroke: rgba(148, 163, 184, 0.4);
+}
+.dark .recharts-cartesian-axis-tick-value,
+.dark .recharts-polar-angle-axis-tick-value,
+.dark .recharts-label {
+  fill: #cbd5e1;
+}
+.dark .recharts-legend-item-text {
+  color: #e2e8f0 !important;
+}
+.dark .recharts-cartesian-grid line {
+  stroke: #334155;
+}
