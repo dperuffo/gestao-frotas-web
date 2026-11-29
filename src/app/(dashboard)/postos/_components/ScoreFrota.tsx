@@ -1,5 +1,6 @@
 "use client";
 
+import { BotaoExportarTabela } from "@/components/exportar/BotaoExportarTabela";
 import { useMemo, useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { formatarCnpj, postoCombinaBusca } from "@/lib/buscaPosto";
@@ -240,7 +241,29 @@ export function ScoreFrota({ desvios, servicos }: { desvios: DesvioAnpFrota[]; s
         </div>
       </div>
 
-      <p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Score por posto ({scores.length}{filtrosAtivos ? ` de ${todosScores.length}` : ""})</p>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Score por posto ({scores.length}{filtrosAtivos ? ` de ${todosScores.length}` : ""})</p>
+      <BotaoExportarTabela
+        nomeArquivo="score_operacional_postos"
+        titulo="Score Operacional dos postos"
+        colunas={[
+          { header: "Posto", chave: "posto" },
+          { header: "CNPJ", chave: "cnpj" },
+          { header: "Município/UF", chave: "local" },
+          { header: "Combustível base", chave: "combustivel" },
+          { header: "Score", chave: "score" },
+          { header: "Grau", chave: "grau" },
+        ]}
+        linhas={scores.map((x) => ({
+          posto: x.razaoSocial ?? x.cnpj,
+          cnpj: formatarCnpj(x.cnpj),
+          local: `${x.municipio ?? ""}/${x.uf}`,
+          combustivel: x.combustivel,
+          score: x.score.toFixed(1),
+          grau: x.grade,
+        }))}
+      />
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase text-slate-500 dark:text-slate-400">

@@ -1,5 +1,6 @@
 "use client";
 
+import { BotaoExportarTabela } from "@/components/exportar/BotaoExportarTabela";
 import { useMemo, useState } from "react";
 import { formatarDataBr } from "@/lib/utils";
 import { formatarCnpj, postoCombinaBusca } from "@/lib/buscaPosto";
@@ -121,6 +122,31 @@ export function Anomalias({ historico: historicoCompacto }: { historico: Histori
       <div className="mb-6">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">💲 Preços fora do padrão ({outliersFiltrados.length}{busca || combustivelFiltro ? ` de ${outliers.length}` : ""})</h3>
+          <div className="flex flex-wrap items-center gap-2">
+          <BotaoExportarTabela
+            nomeArquivo="anomalias_precos_fora_do_padrao"
+            titulo="Anomalias — Preços fora do padrão"
+            colunas={[
+              { header: "Posto", chave: "posto" },
+              { header: "CNPJ", chave: "cnpj" },
+              { header: "Município/UF", chave: "local" },
+              { header: "Combustível", chave: "combustivel" },
+              { header: "Data", chave: "data" },
+              { header: "Preço", chave: "preco" },
+              { header: "Mediana do combustível", chave: "mediana" },
+              { header: "Desvio", chave: "desvio" },
+            ]}
+            linhas={outliersFiltrados.map((o) => ({
+              posto: o.razaoSocial ?? o.cnpj,
+              cnpj: formatarCnpj(o.cnpj),
+              local: `${o.municipio ?? ""}/${o.uf ?? ""}`,
+              combustivel: o.combustivel,
+              data: formatarDataBr(o.dataRef),
+              preco: formatarMoeda(o.preco),
+              mediana: formatarMoeda(o.mediana),
+              desvio: `${o.deltaPct >= 0 ? "+" : ""}${o.deltaPct.toFixed(1)}%`,
+            }))}
+          />
           {combustiveis.length > 1 && (
             <select value={combustivelFiltro} onChange={(e) => setCombustivelFiltro(e.target.value)} className="input w-auto text-sm">
               <option value="">Todos os combustíveis</option>
@@ -131,6 +157,7 @@ export function Anomalias({ historico: historicoCompacto }: { historico: Histori
               ))}
             </select>
           )}
+          </div>
         </div>
         {outliersFiltrados.length === 0 ? (
           <p className="text-sm text-slate-400">Nenhum preço fora do padrão identificado.</p>
@@ -177,7 +204,29 @@ export function Anomalias({ historico: historicoCompacto }: { historico: Histori
       </div>
 
       <div>
-        <h3 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">🏭 Postos inconsistentes ({inconsistentesFiltrados.length}{busca ? ` de ${postosInconsistentes.length}` : ""})</h3>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">🏭 Postos inconsistentes ({inconsistentesFiltrados.length}{busca ? ` de ${postosInconsistentes.length}` : ""})</h3>
+        <BotaoExportarTabela
+          nomeArquivo="anomalias_postos_inconsistentes"
+          titulo="Anomalias — Postos inconsistentes (CV > 5%)"
+          colunas={[
+            { header: "Posto", chave: "posto" },
+            { header: "CNPJ", chave: "cnpj" },
+            { header: "UF", chave: "uf" },
+            { header: "Combustível", chave: "combustivel" },
+            { header: "Registros", chave: "registros" },
+            { header: "CV", chave: "cv" },
+          ]}
+          linhas={inconsistentesFiltrados.map((p) => ({
+            posto: p.razaoSocial ?? p.cnpj,
+            cnpj: formatarCnpj(p.cnpj),
+            uf: p.uf,
+            combustivel: p.combustivel,
+            registros: p.registros,
+            cv: `${p.cv.toFixed(1)}%`,
+          }))}
+        />
+        </div>
         <p className="mb-3 text-xs text-slate-400">
           Coeficiente de variação (CV) acima de 5% entre os registros do mesmo posto+combustível — preço instável.
         </p>

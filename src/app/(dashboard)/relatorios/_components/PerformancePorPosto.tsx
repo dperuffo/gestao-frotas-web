@@ -1,5 +1,6 @@
 "use client";
 
+import { BotaoExportarTabela } from "@/components/exportar/BotaoExportarTabela";
 import { useMemo, useState } from "react";
 import { useTheme } from "next-themes";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -202,7 +203,31 @@ export function PerformancePorPosto({ historico: historicoCompacto }: { historic
       </div>
 
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-300">🎯 Consistência de preço por combustível</h3>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">🎯 Consistência de preço por combustível</h3>
+        <BotaoExportarTabela
+          nomeArquivo={`performance_posto_${cnpjAtual}`}
+          titulo={`Performance do posto — ${postoAtual?.razaoSocial ?? cnpjAtual} (${formatarCnpj(cnpjAtual)})`}
+          colunas={[
+            { header: "Combustível", chave: "combustivel" },
+            { header: "Registros", chave: "registros" },
+            { header: "Mínimo", chave: "min" },
+            { header: "Médio", chave: "media" },
+            { header: "Máximo", chave: "max" },
+            { header: "CV", chave: "cv" },
+            { header: "Consistência", chave: "consistencia" },
+          ]}
+          linhas={consistencia.map((c) => ({
+            combustivel: c.combustivel,
+            registros: c.registros,
+            min: formatarMoeda(c.min),
+            media: formatarMoeda(c.media),
+            max: formatarMoeda(c.max),
+            cv: `${c.cv.toFixed(2)}%`,
+            consistencia: c.cv < 2 ? "Alta" : c.cv < 5 ? "Média" : "Baixa",
+          }))}
+        />
+        </div>
         <p className="mb-3 text-xs text-slate-400">
           Postos com CV baixo são mais previsíveis pra planejamento de custo. 🟢 CV &lt; 2% · 🟡 CV 2-5% · 🔴 CV &gt; 5%.
         </p>

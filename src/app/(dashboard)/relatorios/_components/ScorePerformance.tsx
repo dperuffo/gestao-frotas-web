@@ -1,5 +1,6 @@
 "use client";
 
+import { BotaoExportarTabela } from "@/components/exportar/BotaoExportarTabela";
 import { useMemo, useState } from "react";
 import { useTheme } from "next-themes";
 import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
@@ -123,8 +124,34 @@ export function ScorePerformance({
         <IndicadorColorido cor="amber" icon={HelpCircle} label="Revisar" valor={String(quadrantes.revisar.length)} sub="Score baixo, uso baixo" />
       </div>
 
-      <div className="mb-3">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <BuscaPosto valor={busca} onChange={setBusca} total={pontos.length} encontrados={pontosFiltrados.length} />
+        <BotaoExportarTabela
+          nomeArquivo="score_x_performance"
+          titulo="Score x Performance dos postos"
+          colunas={[
+            { header: "Posto", chave: "posto" },
+            { header: "CNPJ", chave: "cnpj" },
+            { header: "UF", chave: "uf" },
+            { header: "Score", chave: "score" },
+            { header: "Grau", chave: "grau" },
+            { header: "Utilização", chave: "utilizacao" },
+            { header: "Quadrante", chave: "quadrante" },
+          ]}
+          linhas={pontosFiltrados.map((p) => {
+            const scoreAlto = p.score >= scoreMedio;
+            const usoAlto = p.utilizacao >= utilizacaoMedia;
+            return {
+              posto: p.razaoSocial ?? p.cnpj,
+              cnpj: formatarCnpj(p.cnpj),
+              uf: p.uf,
+              score: p.score.toFixed(1),
+              grau: p.grade,
+              utilizacao: p.utilizacao,
+              quadrante: scoreAlto ? (usoAlto ? "Manter" : "Oportunidade de crescer") : usoAlto ? "Risco" : "Revisar",
+            };
+          })}
+        />
       </div>
 
       <ResponsiveContainer width="100%" height={420}>
