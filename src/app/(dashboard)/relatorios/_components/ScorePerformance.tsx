@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTheme } from "next-themes";
 import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { calcularScorePosto, CORES_GRADE } from "@/lib/scorePosto";
@@ -8,6 +8,8 @@ import { calcularScorePosto, CORES_GRADE } from "@/lib/scorePosto";
 // nas demais telas densas do app.
 import { IndicadorColorido } from "@/components/IndicadorColorido";
 import { TrendingUp, CheckCircle2, AlertTriangle, HelpCircle } from "lucide-react";
+import { formatarCnpj, postoCombinaBusca } from "@/lib/buscaPosto";
+import { BuscaPosto } from "@/components/BuscaPosto";
 import { descompactarHistorico, type HistoricoCompacto } from "@/lib/historicoCompacto";
 import type { DesvioAnpFrota, ServicoPostoFrota } from "../../postos/_components/ScoreFrota";
 
@@ -90,6 +92,13 @@ export function ScorePerformance({
     return q;
   }, [pontos, scoreMedio, utilizacaoMedia]);
 
+  const [busca, setBusca] = useState("");
+  const pontosFiltrados = useMemo(() => pontos.filter((p) => postoCombinaBusca(busca, p.razaoSocial, p.cnpj)), [pontos, busca]);
+  const riscoFiltrado = useMemo(
+    () => quadrantes.risco.filter((p) => postoCombinaBusca(busca, p.razaoSocial, p.cnpj)).sort((a, b) => b.utilizacao - a.utilizacao),
+    [quadrantes.risco, busca]
+  );
+
   if (pontos.length === 0) {
     return <p className="p-4 text-sm text-slate-400">Ainda não há score e utilização suficientes pra montar a matriz.</p>;
   }
@@ -114,6 +123,10 @@ export function ScorePerformance({
         <IndicadorColorido cor="amber" icon={HelpCircle} label="Revisar" valor={String(quadrantes.revisar.length)} sub="Score baixo, uso baixo" />
       </div>
 
+      <div className="mb-3">
+        <BuscaPosto valor={busca} onChange={setBusca} total={pontos.length} encontrados={pontosFiltrados.length} />
+      </div>
+
       <ResponsiveContainer width="100%" height={420}>
         <ScatterChart margin={{ top: 20, right: 24, left: 8, bottom: 8 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={corGrade} />
@@ -130,7 +143,7 @@ export function ScorePerformance({
               return (
                 <div className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs shadow-sm">
                   <p className="font-medium text-slate-800 dark:text-slate-100">{p.razaoSocial ?? p.cnpj}</p>
-                  <p className="text-slate-500 dark:text-slate-400">{p.uf}</p>
+                  <p className="text-slate-500 dark:text-slate-400">CNPJ {formatarCnpj(p.cnpj)} · {p.uf}</p>
                   <p className="text-slate-600 dark:text-slate-300">
                     Score: <strong>{p.score.toFixed(1)}</strong> (Grau {p.grade}) · Utilização: <strong>{p.utilizacao}</strong>
                   </p>
@@ -139,31 +152,31 @@ export function ScorePerformance({
             }}
           />
           {(["A", "B", "C", "D"] as const).map((g) => (
-            <Scatter key={g} name={`Grau ${g}`} data={pontos.filter((p) => p.grade === g)} fill={CORES_GRADE[g]} />
+            <Scatter key={g} name={`Grau ${g}`} data={pontosFiltrados.filter((p) => p.grade === g)} fill={CORES_GRADE[g]} />
           ))}
         </ScatterChart>
       </ResponsiveContainer>
 
       <p className="mb-2 mt-4 text-xs font-medium text-slate-600 dark:text-slate-300">🔴 Postos em risco (score baixo, uso alto) — atenção prioritária</p>
-      {quadrantes.risco.length === 0 ? (
-        <p className="text-sm text-slate-400">Nenhum posto nesse quadrante.</p>
+      {riscoFiltrado.length === 0 ? (
+        <p className="text-sm text-slate-400">{busca ? "Nenhum posto em risco corresponde à busca." : "Nenhum posto nesse quadrante."}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-xs uppercase text-slate-500 dark:text-slate-400">
               <tr>
                 <th className="py-2 pr-3">Posto</th>
+                <th className="py-2 pr-3">CNPJ</th>
                 <th className="py-2 pr-3">UF</th>
                 <th className="py-2 pr-3">Score</th>
                 <th className="py-2">Utilização</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-              {quadrantes.risco
-                .sort((a, b) => b.utilizacao - a.utilizacao)
-                .map((p) => (
+              {riscoFiltrado.map((p) => (
                   <tr key={p.cnpj} className="transition-colors hover:bg-frota-50/60">
                     <td className="py-2 pr-3 text-slate-700 dark:text-slate-300">{p.razaoSocial ?? p.cnpj}</td>
+                    <td className="py-2 pr-3 tabular-nums text-slate-600 dark:text-slate-300">{formatarCnpj(p.cnpj)}</td>
                     <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">{p.uf}</td>
                     <td className="py-2 pr-3 tabular-nums font-medium" style={{ color: CORES_GRADE[p.grade] }}>
                       {p.score.toFixed(1)}

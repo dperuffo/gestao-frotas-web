@@ -259,6 +259,27 @@ export default async function DashboardPage({
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
+        // Restantes da matriz KMV-315: rankings extremos, gasto projetado, NF pendente e negociado vs. não negociado.
+        rpcCacheado(supabase, usuarioId, "cliente_rankings_extremos", {
+          p_empresa_id: empresaSelecionada,
+          p_data_inicio: dataInicioInd,
+          p_data_fim: dataFimInd,
+        }),
+        rpcCacheado(supabase, usuarioId, "cliente_gasto_projecao", {
+          p_empresa_id: empresaSelecionada,
+          p_data_inicio: dataInicioInd,
+          p_data_fim: dataFimInd,
+        }),
+        rpcCacheado(supabase, usuarioId, "cliente_nf_pendente", {
+          p_empresa_id: empresaSelecionada,
+          p_data_inicio: dataInicioInd,
+          p_data_fim: dataFimInd,
+        }),
+        rpcCacheado(supabase, usuarioId, "cliente_negociado_vs_nao", {
+          p_empresa_id: empresaSelecionada,
+          p_data_inicio: dataInicioInd,
+          p_data_fim: dataFimInd,
+        }),
       ] as const : null;
 
   // Fase 27.70 — pedido do Daniel: mesma seção "Ajustes de abastecimento" do
@@ -507,7 +528,7 @@ export default async function DashboardPage({
   // Os outros 7 indicadores (painéis avançados) NÃO bloqueiam a página: viram
   // uma promessa lida dentro de <SecaoIndicadoresAvancados> sob Suspense.
   const promessaAvancados = grupo2
-    ? Promise.all([grupo2[2], grupo2[3], grupo2[4], grupo2[5], grupo2[6], grupo2[7], grupo2[9], grupo2[11], grupo2[12], grupo2[13], grupo2[14], grupo2[15], grupo2[16]])
+    ? Promise.all([grupo2[2], grupo2[3], grupo2[4], grupo2[5], grupo2[6], grupo2[7], grupo2[9], grupo2[11], grupo2[12], grupo2[13], grupo2[14], grupo2[15], grupo2[16], grupo2[17], grupo2[18], grupo2[19], grupo2[20]])
     : null;
 
   const totaisCentroCusto = (indicadoresCentroCusto ?? []).reduce(
@@ -607,6 +628,10 @@ export default async function DashboardPage({
     { chave: "dashboard.frota_ativa", titulo: "13. Frota ativa" },
     { chave: "dashboard.qualidade_hodometro", titulo: "14. Qualidade do hodômetro" },
     { chave: "dashboard.desvios_abastecimento", titulo: "15. Desvios de abastecimento" },
+    { chave: "dashboard.rankings_extremos", titulo: "16. Rankings: promotores e postos" },
+    { chave: "dashboard.gasto_projecao", titulo: "17. Gasto, volume e projeção" },
+    { chave: "dashboard.nf_pendente", titulo: "18. Recolha de nota fiscal" },
+    { chave: "dashboard.negociado_vs_nao", titulo: "19. Posto negociado vs. não negociado" },
   ];
 
   return (

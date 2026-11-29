@@ -32,6 +32,10 @@ export type PromessaAvancados = Promise<
     R<"cliente_frota_ativa">,
     R<"cliente_qualidade_hodometro">,
     R<"cliente_desvios_abastecimento">,
+    R<"cliente_rankings_extremos">,
+    R<"cliente_gasto_projecao">,
+    R<"cliente_nf_pendente">,
+    R<"cliente_negociado_vs_nao">,
   ]
 >;
 
@@ -92,6 +96,10 @@ export async function SecaoIndicadoresAvancados({
     { data: frotaAtivaRaw },
     { data: hodometroRaw },
     { data: desviosRaw },
+    { data: rankingsRaw },
+    { data: gastoProjRaw },
+    { data: nfRaw },
+    { data: negociadoRaw },
   ] = await promessa;
   const paineisOcultosSet = new Set(paineisOcultos);
 
@@ -301,6 +309,34 @@ export async function SecaoIndicadoresAvancados({
     consumo_abaixo: { titulo: "Consumo muito abaixo do esperado", dica: "km/L menor que 50% da autonomia do cadastro: pode indicar abastecimento acima do necessário." },
     consumo_acima: { titulo: "Consumo acima do possível", dica: "km/L maior que 180% da autonomia: costuma ser hodômetro digitado errado." },
   };
+
+  // ---- Painéis 16 a 19 (restantes da matriz KMV-315) ----
+  type ItemPosto = { nome: string | null; municipio: string | null; uf: string | null; gasto: number; litros: number; qtd: number; indice: number };
+  type Rankings = {
+    veiculos_menor_gasto: { placa: string; marca: string | null; gasto: number; litros: number; qtd: number }[];
+    motoristas_menor_gasto: { nome: string; gasto: number; litros: number; qtd: number }[];
+    postos_maior_gasto: ItemPosto[]; postos_menor_preco: ItemPosto[]; postos_maior_preco: ItemPosto[];
+  };
+  type GastoProj = {
+    dia_atual: number; dias_no_mes: number; gasto_atual: number; litros_atual: number; gasto_mes_anterior: number; litros_mes_anterior: number;
+    gasto_mesmo_periodo_anterior: number; projetar: boolean; gasto_projetado: number | null;
+    por_uf: { uf: string; gasto: number; litros: number }[]; por_tipo_veiculo: { tipo: string; gasto: number; litros: number }[];
+    por_dia_semana: { dow: number; gasto: number; litros: number; dias: number }[];
+  };
+  type NfPendente = { total: number; com_nota: number; sem_nota: number; valor_total: number; valor_sem_nota: number; por_posto: { posto: string; sem: number; total: number; valor_sem: number }[] };
+  type Negociado = {
+    postos_negociados: number; litros_dentro: number; litros_fora: number; valor_dentro: number; valor_fora: number;
+    fora_com_alternativa_litros: number; fora_com_alternativa_valor: number; economia_potencial: number;
+    itens: { posto: string; municipio: string | null; uf: string | null; litros: number; valor: number; economia: number; qtd: number }[];
+  };
+  const rankings = (rankingsRaw as unknown as Rankings | null) ?? null;
+  const gastoProj = (gastoProjRaw as unknown as GastoProj | null) ?? null;
+  const nfPend = (nfRaw as unknown as NfPendente | null) ?? null;
+  const negociado = (negociadoRaw as unknown as Negociado | null) ?? null;
+  const moeda0 = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const num0 = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+  const NOME_DOW = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  const rotuloMesPainel = opcoesMes.find((o) => o.ano === indAno && o.mes === indMes)?.label ?? "";
 
   return (
     <>
@@ -783,6 +819,164 @@ export async function SecaoIndicadoresAvancados({
                 );
               })}
             </div>
+          )}
+        </div>
+      )}
+
+      {!paineisOcultosSet.has("dashboard.rankings_extremos") && (
+        <div className="card p-4">
+          <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">16. Rankings: promotores e postos — {rotuloMesPainel}</h3>
+          <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+            Os 10 menores gastos (veículos e motoristas com ao menos 3 abastecimentos) e os postos por gasto e por preço. O índice de preço compara o que se pagou com a média da própria frota
+            no mesmo produto: 100 = na média, abaixo de 100 = pagou menos. Postos só entram no índice com 3 abastecimentos e 100 L.
+          </p>
+          {!rankings ? (
+            <p className="text-sm text-slate-400">Sem dados no período.</p>
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-2">
+              <div>
+                <p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Veículos de menor gasto</p>
+                {rankings.veiculos_menor_gasto.length === 0 ? <p className="text-sm text-slate-400">Sem veículos com 3 ou mais abastecimentos.</p> : (
+                  <table className="w-full text-left text-sm"><tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {rankings.veiculos_menor_gasto.map((v) => (
+                      <tr key={v.placa}><td className="py-1.5 pr-3 text-slate-700 dark:text-slate-300">{v.placa}<span className="ml-1 text-xs text-slate-400">{v.marca ?? ""}</span></td>
+                        <td className="py-1.5 pr-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{moeda0(v.gasto)}</td>
+                        <td className="py-1.5 text-right tabular-nums text-xs text-slate-500">{num0(v.litros)} L · {v.qtd}x</td></tr>
+                    ))}
+                  </tbody></table>
+                )}
+              </div>
+              <div>
+                <p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Motoristas de menor gasto</p>
+                {rankings.motoristas_menor_gasto.length === 0 ? <p className="text-sm text-slate-400">Sem motoristas com 3 ou mais abastecimentos.</p> : (
+                  <table className="w-full text-left text-sm"><tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {rankings.motoristas_menor_gasto.map((m) => (
+                      <tr key={m.nome}><td className="py-1.5 pr-3 text-slate-700 dark:text-slate-300">{m.nome}</td>
+                        <td className="py-1.5 pr-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{moeda0(m.gasto)}</td>
+                        <td className="py-1.5 text-right tabular-nums text-xs text-slate-500">{num0(m.litros)} L · {m.qtd}x</td></tr>
+                    ))}
+                  </tbody></table>
+                )}
+              </div>
+              {([
+                ["Postos com maior gasto", rankings.postos_maior_gasto],
+                ["Postos mais baratos (índice de preço)", rankings.postos_menor_preco],
+                ["Postos mais caros (índice de preço)", rankings.postos_maior_preco],
+              ] as const).map(([titulo, itens]) => (
+                <div key={titulo}>
+                  <p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">{titulo}</p>
+                  {itens.length === 0 ? <p className="text-sm text-slate-400">Sem postos na amostra mínima.</p> : (
+                    <table className="w-full text-left text-sm"><tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                      {itens.map((p, i) => (
+                        <tr key={`${titulo}-${i}`}>
+                          <td className="py-1.5 pr-3 text-slate-700 dark:text-slate-300">{(p.nome ?? "Posto não informado").trim()}<span className="ml-1 text-xs text-slate-400">{[p.municipio, p.uf].filter(Boolean).join("/")}</span></td>
+                          <td className="py-1.5 pr-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{moeda0(p.gasto)}</td>
+                          <td className={`py-1.5 text-right tabular-nums text-xs font-medium ${p.indice > 100 ? "text-amber-700 dark:text-amber-400" : "text-green-700 dark:text-green-400"}`}>{p.indice.toFixed(1).replace(".", ",")}</td>
+                        </tr>
+                      ))}
+                    </tbody></table>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {!paineisOcultosSet.has("dashboard.gasto_projecao") && (
+        <div className="card p-4">
+          <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">17. Gasto, volume e projeção — {rotuloMesPainel}</h3>
+          <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+            Visão operacional (data do abastecimento). A projeção do mês soma o gasto até hoje à média de cada dia da semana nos últimos 90 dias, aplicada aos dias que faltam. É uma estimativa, não inclui mudança de preço.
+          </p>
+          {!gastoProj ? <p className="text-sm text-slate-400">Sem dados no período.</p> : (() => {
+            const varMesmoPeriodo = gastoProj.gasto_mesmo_periodo_anterior > 0 ? ((gastoProj.gasto_atual - gastoProj.gasto_mesmo_periodo_anterior) / gastoProj.gasto_mesmo_periodo_anterior) * 100 : null;
+            const precoMedio = gastoProj.litros_atual > 0 ? gastoProj.gasto_atual / gastoProj.litros_atual : 0;
+            const maxDow = Math.max(1, ...gastoProj.por_dia_semana.map((d) => d.gasto / Math.max(d.dias, 1)));
+            return (
+              <>
+                <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Gasto até o dia {gastoProj.dia_atual}</p><p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">{moeda0(gastoProj.gasto_atual)}</p>
+                    {varMesmoPeriodo !== null && <p className={`text-xs ${varMesmoPeriodo > 0 ? "text-amber-700 dark:text-amber-400" : "text-green-700 dark:text-green-400"}`}>{varMesmoPeriodo > 0 ? "+" : ""}{varMesmoPeriodo.toFixed(1).replace(".", ",")}% vs. mesmo período do mês anterior</p>}</div>
+                  <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Volume</p><p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">{num0(gastoProj.litros_atual)} L</p><p className="text-xs text-slate-500">preço médio ponderado {precoMedio.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 3 })}/L</p></div>
+                  <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">{gastoProj.projetar ? `Projeção do mês (${gastoProj.dias_no_mes} dias)` : "Total do mês"}</p><p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">{moeda0(gastoProj.projetar && gastoProj.gasto_projetado != null ? gastoProj.gasto_projetado : gastoProj.gasto_atual)}</p></div>
+                  <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Mês anterior (fechado)</p><p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">{moeda0(gastoProj.gasto_mes_anterior)}</p><p className="text-xs text-slate-500">{num0(gastoProj.litros_mes_anterior)} L</p></div>
+                </div>
+                <div className="grid gap-6 lg:grid-cols-3">
+                  <div>
+                    <p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Média de gasto por dia da semana</p>
+                    <div className="space-y-1.5">{gastoProj.por_dia_semana.map((d) => { const m = d.gasto / Math.max(d.dias, 1); return (
+                      <div key={d.dow} className="flex items-center gap-2 text-xs"><span className="w-8 text-slate-500">{NOME_DOW[d.dow]}</span>
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"><div className="h-full rounded-full bg-frota-500" style={{ width: `${Math.max((m / maxDow) * 100, 2)}%` }} /></div>
+                        <span className="w-20 text-right tabular-nums text-slate-600 dark:text-slate-300">{moeda0(m)}</span></div>); })}</div>
+                  </div>
+                  <div>
+                    <p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Por UF</p>
+                    <table className="w-full text-left text-sm"><tbody className="divide-y divide-slate-100 dark:divide-slate-700">{gastoProj.por_uf.map((u) => (
+                      <tr key={u.uf}><td className="py-1.5 pr-3 text-slate-700 dark:text-slate-300">{u.uf}</td><td className="py-1.5 pr-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{moeda0(u.gasto)}</td><td className="py-1.5 text-right text-xs tabular-nums text-slate-500">{num0(u.litros)} L</td></tr>))}</tbody></table>
+                  </div>
+                  <div>
+                    <p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Por tipo de veículo</p>
+                    <table className="w-full text-left text-sm"><tbody className="divide-y divide-slate-100 dark:divide-slate-700">{gastoProj.por_tipo_veiculo.map((t) => (
+                      <tr key={t.tipo}><td className="py-1.5 pr-3 text-slate-700 dark:text-slate-300">{t.tipo}</td><td className="py-1.5 pr-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{moeda0(t.gasto)}</td><td className="py-1.5 text-right text-xs tabular-nums text-slate-500">{num0(t.litros)} L</td></tr>))}</tbody></table>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      )}
+
+      {!paineisOcultosSet.has("dashboard.nf_pendente") && (
+        <div className="card p-4">
+          <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">18. Recolha de nota fiscal — {rotuloMesPainel}</h3>
+          <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+            Abastecimentos autorizados do período com e sem nota fiscal vinculada, e o valor em R$ ainda sem nota (impacta o fechamento fiscal e o fluxo de caixa). Meta de referência: 80 a 90% de recolha.
+          </p>
+          {!nfPend || nfPend.total === 0 ? <p className="text-sm text-slate-400">Sem abastecimentos no período.</p> : (() => {
+            const pct = (nfPend.com_nota / nfPend.total) * 100;
+            return (
+              <>
+                <div className="mb-4 grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Recolha</p><p className={`mt-1 text-lg font-semibold ${pct < 80 ? "text-amber-700 dark:text-amber-400" : "text-green-700 dark:text-green-400"}`}>{pct.toFixed(1).replace(".", ",")}%</p><p className="text-xs text-slate-500">{nfPend.com_nota} de {nfPend.total}</p></div>
+                  <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Sem nota</p><p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">{nfPend.sem_nota}</p></div>
+                  <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Valor sem nota</p><p className="mt-1 text-lg font-semibold text-amber-700 dark:text-amber-400">{moeda0(nfPend.valor_sem_nota)}</p><p className="text-xs text-slate-500">de {moeda0(nfPend.valor_total)} no período</p></div>
+                </div>
+                {nfPend.por_posto.length > 0 && (
+                  <><p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Postos com maior valor sem nota</p>
+                  <table className="w-full text-left text-sm"><tbody className="divide-y divide-slate-100 dark:divide-slate-700">{nfPend.por_posto.map((p) => (
+                    <tr key={p.posto}><td className="py-1.5 pr-3 text-slate-700 dark:text-slate-300">{p.posto.trim()}</td><td className="py-1.5 pr-3 text-right text-xs tabular-nums text-slate-500">{p.sem}/{p.total}</td><td className="py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-300">{moeda0(p.valor_sem)}</td></tr>))}</tbody></table></>
+                )}
+              </>
+            );
+          })()}
+        </div>
+      )}
+
+      {!paineisOcultosSet.has("dashboard.negociado_vs_nao") && (
+        <div className="card p-4">
+          <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">19. Posto negociado vs. não negociado — {rotuloMesPainel}</h3>
+          <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+            Quanto se abasteceu fora da rede negociada em cidades onde já existe um posto negociado. A economia potencial compara com o preço que a própria frota pagou nos postos negociados da mesma cidade e produto.
+          </p>
+          {!negociado || negociado.postos_negociados === 0 ? (
+            <p className="text-sm text-slate-400">Nenhum posto com negociação aceita cadastrado para este cliente.</p>
+          ) : (
+            <>
+              <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Na rede negociada</p><p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">{moeda0(negociado.valor_dentro)}</p><p className="text-xs text-slate-500">{num0(negociado.litros_dentro)} L · {negociado.postos_negociados} posto(s)</p></div>
+                <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Fora da rede</p><p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">{moeda0(negociado.valor_fora)}</p><p className="text-xs text-slate-500">{num0(negociado.litros_fora)} L</p></div>
+                <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Fora, com posto negociado na cidade</p><p className="mt-1 text-lg font-semibold text-amber-700 dark:text-amber-400">{moeda0(negociado.fora_com_alternativa_valor)}</p><p className="text-xs text-slate-500">{num0(negociado.fora_com_alternativa_litros)} L</p></div>
+                <div className="rounded-lg border border-slate-100 p-3 dark:border-slate-700"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Economia potencial</p><p className="mt-1 text-lg font-semibold text-green-700 dark:text-green-400">{moeda0(negociado.economia_potencial)}</p></div>
+              </div>
+              {negociado.itens.length === 0 ? <p className="text-sm text-slate-400">Nenhum abastecimento fora da rede em cidades com posto negociado.</p> : (
+                <table className="w-full text-left text-sm">
+                  <thead className="text-xs uppercase text-slate-500 dark:text-slate-400"><tr><th className="py-2 pr-3">Posto fora da rede</th><th className="py-2 pr-3">Cidade</th><th className="py-2 pr-3 text-right">Litros</th><th className="py-2 pr-3 text-right">Valor</th><th className="py-2 text-right">Economia est.</th></tr></thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">{negociado.itens.map((i, idx) => (
+                    <tr key={idx}><td className="py-2 pr-3 text-slate-700 dark:text-slate-300">{i.posto.trim()}</td><td className="py-2 pr-3 text-slate-600 dark:text-slate-300">{[i.municipio, i.uf].filter(Boolean).join("/")}</td><td className="py-2 pr-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{num0(i.litros)}</td><td className="py-2 pr-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{moeda0(i.valor)}</td><td className="py-2 text-right tabular-nums text-green-700 dark:text-green-400">{moeda0(i.economia)}</td></tr>))}</tbody>
+                </table>
+              )}
+            </>
           )}
         </div>
       )}

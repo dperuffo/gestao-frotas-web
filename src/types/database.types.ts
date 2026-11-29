@@ -8238,6 +8238,22 @@ export interface Database {
         Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
         Returns: Json;
       };
+      cliente_rankings_extremos: {
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Returns: Json;
+      };
+      cliente_gasto_projecao: {
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Returns: Json;
+      };
+      cliente_nf_pendente: {
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Returns: Json;
+      };
+      cliente_negociado_vs_nao: {
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Returns: Json;
+      };
       cliente_mix_combustiveis: {
         Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
         Returns: { categoria: string; produto: string; litros: number; valor: number; qtd_abastecimentos: number; qtd_veiculos: number }[];

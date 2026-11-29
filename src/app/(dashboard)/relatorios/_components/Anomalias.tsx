@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { formatarDataBr } from "@/lib/utils";
+import { formatarCnpj, postoCombinaBusca } from "@/lib/buscaPosto";
+import { BuscaPosto } from "@/components/BuscaPosto";
 import { descompactarHistorico, type HistoricoCompacto, type RegistroHistorico } from "@/lib/historicoCompacto";
 
 export type { RegistroHistorico } from "@/lib/historicoCompacto";
@@ -28,6 +30,7 @@ function quantil(valoresOrdenados: number[], q: number) {
 export function Anomalias({ historico: historicoCompacto }: { historico: HistoricoCompacto }) {
   const historico = useMemo(() => descompactarHistorico(historicoCompacto), [historicoCompacto]);
   const [combustivelFiltro, setCombustivelFiltro] = useState("");
+  const [busca, setBusca] = useState("");
 
   const outliers = useMemo(() => {
     const porCombustivel = new Map<string, RegistroHistorico[]>();
@@ -56,7 +59,13 @@ export function Anomalias({ historico: historicoCompacto }: { historico: Histori
   }, [historico]);
 
   const combustiveis = useMemo(() => Array.from(new Set(outliers.map((o) => o.combustivel))).sort(), [outliers]);
-  const outliersFiltrados = combustivelFiltro ? outliers.filter((o) => o.combustivel === combustivelFiltro) : outliers;
+  const outliersFiltrados = useMemo(
+    () =>
+      outliers.filter(
+        (o) => (!combustivelFiltro || o.combustivel === combustivelFiltro) && postoCombinaBusca(busca, o.razaoSocial, o.cnpj)
+      ),
+    [outliers, combustivelFiltro, busca]
+  );
 
   // Postos inconsistentes: coeficiente de variação (CV) alto entre os
   // registros de um mesmo posto+combustível — indica preço instável/errático,
@@ -89,6 +98,11 @@ export function Anomalias({ historico: historicoCompacto }: { historico: Histori
     return linhas.sort((a, b) => b.cv - a.cv);
   }, [historico]);
 
+  const inconsistentesFiltrados = useMemo(
+    () => postosInconsistentes.filter((p) => postoCombinaBusca(busca, p.razaoSocial, p.cnpj)),
+    [postosInconsistentes, busca]
+  );
+
   if (historico.length === 0) {
     return <p className="p-4 text-sm text-slate-400">Ainda não há histórico de preços suficiente pra detectar anomalias.</p>;
   }
@@ -100,9 +114,13 @@ export function Anomalias({ historico: historicoCompacto }: { historico: Histori
         útil para achar erro de digitação, dado ruim ou variação suspeita entre cargas.
       </div>
 
+      <div className="mb-4">
+        <BuscaPosto valor={busca} onChange={setBusca} />
+      </div>
+
       <div className="mb-6">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">💲 Preços fora do padrão ({outliers.length})</h3>
+          <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">💲 Preços fora do padrão ({outliersFiltrados.length}{busca || combustivelFiltro ? ` de ${outliers.length}` : ""})</h3>
           {combustiveis.length > 1 && (
             <select value={combustivelFiltro} onChange={(e) => setCombustivelFiltro(e.target.value)} className="input w-auto text-sm">
               <option value="">Todos os combustíveis</option>
@@ -122,6 +140,7 @@ export function Anomalias({ historico: historicoCompacto }: { historico: Histori
               <thead className="sticky top-0 bg-white dark:bg-slate-800 text-xs uppercase text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="py-2 pr-3">Posto</th>
+                  <th className="py-2 pr-3">CNPJ</th>
                   <th className="py-2 pr-3">Município/UF</th>
                   <th className="py-2 pr-3">Combustível</th>
                   <th className="py-2 pr-3">Data</th>
@@ -134,6 +153,7 @@ export function Anomalias({ historico: historicoCompacto }: { historico: Histori
                 {outliersFiltrados.slice(0, 200).map((o, i) => (
                   <tr key={`${o.cnpj}__${o.combustivel}__${o.dataRef}__${i}`} className="transition-colors hover:bg-frota-50/60">
                     <td className="py-2 pr-3 text-slate-700 dark:text-slate-300">{o.razaoSocial ?? o.cnpj}</td>
+                    <td className="py-2 pr-3 tabular-nums text-slate-600 dark:text-slate-300">{formatarCnpj(o.cnpj)}</td>
                     <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">
                       {o.municipio}/{o.uf}
                     </td>
@@ -157,11 +177,11 @@ export function Anomalias({ historico: historicoCompacto }: { historico: Histori
       </div>
 
       <div>
-        <h3 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">🏭 Postos inconsistentes ({postosInconsistentes.length})</h3>
+        <h3 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">🏭 Postos inconsistentes ({inconsistentesFiltrados.length}{busca ? ` de ${postosInconsistentes.length}` : ""})</h3>
         <p className="mb-3 text-xs text-slate-400">
           Coeficiente de variação (CV) acima de 5% entre os registros do mesmo posto+combustível — preço instável.
         </p>
-        {postosInconsistentes.length === 0 ? (
+        {inconsistentesFiltrados.length === 0 ? (
           <p className="text-sm text-slate-400">Nenhum posto com variação suspeita identificado.</p>
         ) : (
           <div className="overflow-x-auto">
@@ -169,6 +189,7 @@ export function Anomalias({ historico: historicoCompacto }: { historico: Histori
               <thead className="text-xs uppercase text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="py-2 pr-3">Posto</th>
+                  <th className="py-2 pr-3">CNPJ</th>
                   <th className="py-2 pr-3">UF</th>
                   <th className="py-2 pr-3">Combustível</th>
                   <th className="py-2 pr-3">Registros</th>
@@ -176,9 +197,10 @@ export function Anomalias({ historico: historicoCompacto }: { historico: Histori
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                {postosInconsistentes.slice(0, 50).map((p, i) => (
+                {inconsistentesFiltrados.slice(0, 50).map((p, i) => (
                   <tr key={`${p.cnpj}__${p.combustivel}__${i}`} className="transition-colors hover:bg-frota-50/60">
                     <td className="py-2 pr-3 text-slate-700 dark:text-slate-300">{p.razaoSocial ?? p.cnpj}</td>
+                    <td className="py-2 pr-3 tabular-nums text-slate-600 dark:text-slate-300">{formatarCnpj(p.cnpj)}</td>
                     <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">{p.uf}</td>
                     <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">{p.combustivel}</td>
                     <td className="py-2 pr-3 tabular-nums text-slate-600 dark:text-slate-300">{p.registros}</td>

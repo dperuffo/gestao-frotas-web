@@ -158,3 +158,8 @@ continua ruim depois do ajuste já aplicado.
 - Feito (Dashboard web): RPCs `cliente_frota_ativa`, `cliente_qualidade_hodometro`, `cliente_desvios_abastecimento` (jsonb, testadas sob o limite de 8 s) e painéis 13, 14 e 15 (mês selecionado, ocultáveis em Configurar painéis).
 - Desvios: acima do tanque (margem 5%), consumo < 50% e > 180% da autonomia cadastrada (km/L pelo hodômetro anterior). São indícios, dependem de cadastro e hodômetro corretos; Arla/GNV ficam de fora.
 - Pendente: painéis equivalentes no PWA do Cliente; ajustar limiares por tipo de veículo se gerar muito falso positivo; Top 10 menores/postos, gasto projetado em R$ e R$ pendente de NF (itens restantes da matriz).
+
+## KPIs restantes da matriz KMV-315 (painéis 16–19) + busca por CNPJ nos relatórios
+- Painéis 16 Rankings (menores veículos/motoristas, postos por gasto e índice de preço), 17 Gasto/volume/projeção, 18 Recolha de NF, 19 Negociado vs não negociado. RPCs: `cliente_rankings_extremos`, `cliente_gasto_projecao`, `cliente_nf_pendente`, `cliente_negociado_vs_nao`.
+- Relatórios "Performance por posto", "Score x Performance" e "Anomalias": coluna/linha de CNPJ formatado e busca incremental por nome ou CNPJ (`lib/buscaPosto.ts`, `components/BuscaPosto.tsx`).
+- Pendente: portar painéis 13–19 e a busca por CNPJ para o PWA Cliente (Flutter).

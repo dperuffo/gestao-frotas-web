@@ -5,6 +5,8 @@ import { useTheme } from "next-themes";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { descompactarHistorico, type HistoricoCompacto } from "@/lib/historicoCompacto";
 import { formatarDataBr, formatarDataCurta } from "@/lib/utils";
+import { formatarCnpj, postoCombinaBusca } from "@/lib/buscaPosto";
+import { BuscaPosto } from "@/components/BuscaPosto";
 
 function formatarMoeda(v: number, casas = 3) {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: casas, maximumFractionDigits: casas });
@@ -42,8 +44,15 @@ export function PerformancePorPosto({ historico: historicoCompacto }: { historic
     return Array.from(porCnpj.values()).sort((a, b) => (a.razaoSocial ?? a.cnpj).localeCompare(b.razaoSocial ?? b.cnpj));
   }, [historico]);
 
+  const [busca, setBusca] = useState("");
+  const postosFiltrados = useMemo(() => postos.filter((p) => postoCombinaBusca(busca, p.razaoSocial, p.cnpj)), [postos, busca]);
   const [cnpjSelecionado, setCnpjSelecionado] = useState(postos[0]?.cnpj ?? "");
-  const cnpjAtual = postos.some((p) => p.cnpj === cnpjSelecionado) ? cnpjSelecionado : (postos[0]?.cnpj ?? "");
+  // Enquanto o usuário digita, o posto exibido acompanha o primeiro resultado do filtro
+  // (se o selecionado sair da lista filtrada).
+  const cnpjAtual = postosFiltrados.some((p) => p.cnpj === cnpjSelecionado)
+    ? cnpjSelecionado
+    : (postosFiltrados[0]?.cnpj ?? (postos.some((p) => p.cnpj === cnpjSelecionado) ? cnpjSelecionado : (postos[0]?.cnpj ?? "")));
+  const postoAtual = postos.find((p) => p.cnpj === cnpjAtual);
 
   const historicoPosto = useMemo(
     () => historico.filter((r) => r.cnpj === cnpjAtual).sort((a, b) => a.dataRef.localeCompare(b.dataRef)),
@@ -103,18 +112,31 @@ export function PerformancePorPosto({ historico: historicoCompacto }: { historic
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-end gap-3">
+      <div className="mb-4 flex flex-wrap items-start gap-3">
+        <BuscaPosto valor={busca} onChange={setBusca} total={postos.length} encontrados={postosFiltrados.length} />
         <div>
           <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Posto</label>
-          <select value={cnpjAtual} onChange={(e) => setCnpjSelecionado(e.target.value)} className="input w-72 text-sm">
-            {postos.map((p) => (
+          <select
+            value={cnpjAtual}
+            onChange={(e) => setCnpjSelecionado(e.target.value)}
+            className="input w-96 max-w-full text-sm"
+            size={busca && postosFiltrados.length > 1 ? Math.min(postosFiltrados.length, 8) : undefined}
+          >
+            {(postosFiltrados.length > 0 ? postosFiltrados : postos).map((p) => (
               <option key={p.cnpj} value={p.cnpj}>
-                {(p.razaoSocial ?? p.cnpj)} ({p.uf})
+                {(p.razaoSocial ?? p.cnpj)} — {formatarCnpj(p.cnpj)} ({p.uf})
               </option>
             ))}
           </select>
+          {busca && postosFiltrados.length === 0 && <p className="mt-1 text-xs text-amber-600">Nenhum posto encontrado para essa busca.</p>}
         </div>
       </div>
+      {postoAtual && (
+        <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">
+          <strong>{postoAtual.razaoSocial ?? postoAtual.cnpj}</strong> · CNPJ <span className="tabular-nums">{formatarCnpj(postoAtual.cnpj)}</span>
+          {postoAtual.uf ? ` · ${postoAtual.uf}` : ""}
+        </p>
+      )}
 
       <div className="mb-6">
         <h3 className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-300">📈 Evolução do score (aproximado por preço vs média histórica do posto)</h3>
