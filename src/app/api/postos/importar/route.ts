@@ -2,14 +2,34 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lerAba, indiceColunas, texto, textoOuNull, numero, data as celulaData, simNao, dedupePorChave } from "@/lib/xlsx";
+import { lerAba, indiceColunas, texto, textoOuNull, numero, data as celulaData, simNao } from "@/lib/xlsx";
+import {
+  camposComoTexto,
+  dedupeComRepetidas,
+  limitarLista,
+  somenteChaves,
+  type ComLinha,
+  type Divergencia,
+  type Repetida,
+} from "@/lib/divergenciasImportacao";
 import { normalizarCNPJ, resolverUf } from "@/lib/utils";
 import type { Database } from "@/types/database.types";
 import { verificarLimite, respostaLimiteExcedido } from "@/lib/rateLimit";
 
 export type ResultadoImportacaoPostosGf =
   | { erro: string }
-  | { total: number; sucesso: number; erros: number; duplicadas: number; conflitantes: number };
+  | {
+      total: number;
+      sucesso: number;
+      erros: number; // linhas com erro de dado (editáveis na tela)
+      duplicadas: number; // repetidas na planilha (informativo; NÃO entram em "erros")
+      conflitantes: number; // CNPJ que já pertence a OUTRO cliente (grupo próprio, também editável)
+      divergencias: Divergencia[];
+      divergenciasOcultas: number;
+      conflitos: Divergencia[];
+      conflitosOcultos: number;
+      repetidas: Repetida[];
+    };
 
 type LinhaPostoGf = Database["public"]["Tables"]["postos_gf"]["Insert"];
 
@@ -112,13 +132,12 @@ function montarExtras(linha: unknown[]) {
 // banheiro) · Possui Estacionamento? (possui estacionamento) · Possui Troca
 // de Óleo? (possui troca de oleo) · Possui Arla 32? (possui arla 32) ·
 // Possui Internet? (possui internet) · Ativo? (ativo).
-function montarRegistroGenerico(linha: unknown[], idx: Map<string, number>, empresaId: string): LinhaPostoGf | null {
+function montarRegistroGenerico(linha: unknown[], idx: Map<string, number>, empresaId: string): LinhaPostoGf {
   const pegar = (nomeColuna: string) => {
     const i = idx.get(nomeColuna);
     return i === undefined ? undefined : linha[i];
   };
   const cnpj = normalizarCNPJ(texto(pegar("cnpj")));
-  if (!cnpj) return null;
   return {
     cnpj,
     empresa_id: empresaId,
@@ -155,6 +174,134 @@ function montarRegistroGenerico(linha: unknown[], idx: Map<string, number>, empr
   };
 }
 
+// ---- Divergências: o que o usuário pode corrigir na tela e reenviar ----
+const CAMPOS_EDITAVEIS = ["cnpj"] as const;
+const EXTRAS_POSTO_PERMITIDOS = [
+  "razao_social", "tipo_localizacao", "perfil_venda", "status_pdv", "situacao_pdv", "rede", "micromercado",
+  "bandeira", "tipo_bandeira", "grupo_economico", "taxa_administracao", "cep", "logradouro", "numero",
+  "complemento", "lat", "lon", "bairro", "municipio", "uf", "conveniencia", "conveniencia_am_pm",
+  "possui_restaurante", "possui_banheiro", "cobranca_banheiro", "possui_estacionamento", "possui_troca_oleo",
+  "possui_oleo_granel", "arla", "tipo_arla", "possui_internet", "outros_servicos", "data_habilitacao",
+  "telefone_contato", "email_contato", "horario", "funciona_24h", "pista_caminhao", "ativo", "origem",
+] as const;
+const EXTRAS_JSON_PERMITIDOS = [
+  "status_ipiranga", "codigo_jde_ipiranga", "codigo_jde", "nome_contato", "telefone_contato", "email_contato",
+  "nome_responsavel", "telefone_responsavel", "email_responsavel",
+] as const;
+const MAX_REENVIO = 1000;
+
+function extrasDoRegistro(r: LinhaPostoGf): Record<string, unknown> {
+  const { cnpj, empresa_id, atualizado_em, ...resto } = r;
+  return resto;
+}
+
+function contextoDoPosto(r: LinhaPostoGf): string | undefined {
+  const local = [r.municipio, r.uf].filter(Boolean).join("/");
+  const t = [r.razao_social, local].filter(Boolean).join(" · ");
+  return t || undefined;
+}
+
+function divergenciaPosto(linha: number, motivo: string, r: LinhaPostoGf): Divergencia {
+  return { linha, motivo, contexto: contextoDoPosto(r), campos: { cnpj: r.cnpj }, extras: extrasDoRegistro(r) };
+}
+
+// Separa a linha entre "pronta para gravar" e "erro de dado" (CNPJ vazio).
+function classificarLinha(linha: number, registro: LinhaPostoGf, candidatos: ComLinha<LinhaPostoGf>[], divergencias: Divergencia[]) {
+  if (!registro.cnpj) divergencias.push(divergenciaPosto(linha, "CNPJ vazio", registro));
+  else candidatos.push({ linha, registro });
+}
+
+// O que volta do navegador é filtrado: só colunas conhecidas e valores simples.
+function extrasSeguros(entrada: unknown): Partial<LinhaPostoGf> {
+  const base = somenteChaves(entrada, EXTRAS_POSTO_PERMITIDOS) as Partial<LinhaPostoGf>;
+  const json = entrada && typeof entrada === "object" ? (entrada as Record<string, unknown>).extras : undefined;
+  if (json && typeof json === "object") base.extras = somenteChaves(json, EXTRAS_JSON_PERMITIDOS) as LinhaPostoGf["extras"];
+  return base;
+}
+
+// Parte final comum (importação e reenvio): tira repetidas, separa CONFLITOS de propriedade
+// (CNPJ de outro cliente) e grava o resto. Erros, repetidas e conflitos ficam em grupos separados.
+async function finalizarImportacao(
+  candidatos: ComLinha<LinhaPostoGf>[],
+  empresaId: string,
+  divergencias: Divergencia[],
+  total: number
+) {
+  // Se o mesmo CNPJ aparecer mais de uma vez na planilha, o Postgres recusa o upsert ("cannot affect
+  // row a second time") — mantemos a última ocorrência (a mais recente no arquivo) e listamos as
+  // descartadas como "repetidas" (não são erro).
+  const { unicos, repetidas } = dedupeComRepetidas(
+    candidatos,
+    (r) => r.cnpj,
+    (r) => r.cnpj,
+    contextoDoPosto
+  );
+
+  // postos_gf tem UMA linha global por CNPJ (chave primária), marcada com o empresa_id do cliente que
+  // hoje "ativou" aquele posto na própria rede. Se a planilha trouxer um CNPJ que já pertence a OUTRO
+  // cliente, o RLS recusa a atualização de propósito (evita um cliente reatribuir silenciosamente um
+  // posto de outro) — em vez de abortar o lote inteiro de 500 linhas quando isso acontece, separamos
+  // essas linhas antes de gravar (grupo "conflitos") e o usuário pode corrigir o CNPJ se foi digitação.
+  //
+  // Importante: essa checagem usa o client ADMIN (sem RLS), não o client de sessão — com RLS, a policy
+  // de leitura esconde justamente as linhas de OUTROS clientes, então o conflito passaria despercebido
+  // e o erro voltaria na hora de gravar.
+  const supabaseAdmin = createAdminClient();
+  const cnpjsDoArquivo = unicos.map((u) => u.registro.cnpj);
+  const donosAtuais = new Map<string, string | null>();
+  for (let i = 0; i < cnpjsDoArquivo.length; i += 1000) {
+    const { data: existentes } = await supabaseAdmin
+      .from("postos_gf")
+      .select("cnpj, empresa_id")
+      .in("cnpj", cnpjsDoArquivo.slice(i, i + 1000));
+    for (const p of existentes ?? []) donosAtuais.set(p.cnpj, p.empresa_id);
+  }
+
+  const registrosParaGravar: LinhaPostoGf[] = [];
+  const conflitos: Divergencia[] = [];
+  for (const { linha, registro } of unicos) {
+    const donoAtual = donosAtuais.get(registro.cnpj);
+    if (donoAtual && donoAtual !== empresaId) {
+      conflitos.push(divergenciaPosto(linha, "CNPJ já pertence a outro cliente — confira se digitou certo", registro));
+      continue;
+    }
+    registrosParaGravar.push(registro);
+  }
+
+  // A gravação em si também usa o client admin: essa tela já é uma operação administrativa (o admin
+  // escolhe explicitamente o cliente dono da rede importada) e o conflito de propriedade — o único
+  // caso que realmente precisa ser bloqueado — já foi separado acima em código.
+  let sucesso = 0;
+  const tamanhoLote = 500;
+  for (let i = 0; i < registrosParaGravar.length; i += tamanhoLote) {
+    const lote = registrosParaGravar.slice(i, i + tamanhoLote);
+    const { error } = await supabaseAdmin.from("postos_gf").upsert(lote, { onConflict: "cnpj" });
+    if (error) {
+      return NextResponse.json<ResultadoImportacaoPostosGf>({
+        erro: `Falha ao gravar o lote que começa no registro ${i + 1}: ${error.message}. Registros já gravados até aqui foram mantidos.`,
+      });
+    }
+    sucesso += lote.length;
+  }
+
+  revalidatePath("/postos");
+
+  const listaErros = limitarLista(divergencias);
+  const listaConflitos = limitarLista(conflitos);
+  return NextResponse.json<ResultadoImportacaoPostosGf>({
+    total,
+    sucesso,
+    erros: divergencias.length,
+    duplicadas: repetidas.length,
+    conflitantes: conflitos.length,
+    divergencias: listaErros.itens,
+    divergenciasOcultas: listaErros.ocultas,
+    conflitos: listaConflitos.itens,
+    conflitosOcultos: listaConflitos.ocultas,
+    repetidas: limitarLista(repetidas).itens,
+  });
+}
+
 // Fase corrige-bloqueio-cloudflare-waf — pedido do Daniel: o upload dessa
 // planilha estava tomando 403 da Cloudflare (regra gerenciada "React -
 // Leaking Server Functions", virtual patch do CVE-2025-55183) porque Server
@@ -180,6 +327,29 @@ export async function POST(request: Request) {
   const limite = verificarLimite(`importar-postos:${user.id}`, 10, 10 * 60 * 1000);
   if (!limite.permitido) return respostaLimiteExcedido(limite);
 
+  // ---- Reenvio das linhas corrigidas na tela (JSON) ----
+  if ((request.headers.get("content-type") ?? "").includes("application/json")) {
+    const corpo = (await request.json().catch(() => null)) as { empresa_id?: string; itens?: Divergencia[] } | null;
+    const empresaReenvio = String(corpo?.empresa_id ?? "");
+    const itens = Array.isArray(corpo?.itens) ? corpo.itens.slice(0, MAX_REENVIO) : [];
+    if (!empresaReenvio || itens.length === 0) {
+      return NextResponse.json<ResultadoImportacaoPostosGf>({ erro: "Nenhuma linha para reenviar." });
+    }
+    const candidatos: ComLinha<LinhaPostoGf>[] = [];
+    const divergencias: Divergencia[] = [];
+    for (const item of itens) {
+      const campos = camposComoTexto(item.campos, CAMPOS_EDITAVEIS);
+      const registro: LinhaPostoGf = {
+        ...extrasSeguros(item.extras),
+        cnpj: normalizarCNPJ(campos.cnpj),
+        empresa_id: empresaReenvio,
+        atualizado_em: new Date().toISOString(),
+      };
+      classificarLinha(Number.isFinite(item.linha) ? Number(item.linha) : 0, registro, candidatos, divergencias);
+    }
+    return finalizarImportacao(candidatos, empresaReenvio, divergencias, itens.length);
+  }
+
   const formData = await request.formData();
 
   const empresaId = String(formData.get("empresa_id") ?? "");
@@ -200,8 +370,8 @@ export async function POST(request: Request) {
     return NextResponse.json<ResultadoImportacaoPostosGf>({ erro: "A planilha está vazia ou não tem nenhuma linha de dados." });
   }
 
-  const registros: LinhaPostoGf[] = [];
-  let erros = 0;
+  const candidatos: ComLinha<LinhaPostoGf>[] = [];
+  const divergencias: Divergencia[] = [];
 
   if (usaLayoutProFrotas) {
     const primeiraCelula = texto(linhas[0][COL.cnpj]).toLowerCase();
@@ -214,11 +384,7 @@ export async function POST(request: Request) {
     for (let i = 1; i < linhas.length; i++) {
       const linha = linhas[i];
       const cnpj = normalizarCNPJ(texto(linha[COL.cnpj]));
-      if (!cnpj) {
-        erros++;
-        continue;
-      }
-      registros.push({
+      const registro: LinhaPostoGf = {
         cnpj,
         empresa_id: empresaId,
         razao_social: textoOuNull(linha[COL.nome]),
@@ -256,7 +422,8 @@ export async function POST(request: Request) {
         data_habilitacao: celulaData(linha[COL.dataHabilitacao]),
         extras: montarExtras(linha),
         atualizado_em: new Date().toISOString(),
-      });
+      };
+      classificarLinha(i + 1, registro, candidatos, divergencias);
     }
   } else {
     // Não é o layout Pró-Frotas (não tem aba "Ponto de Venda") — tratamos
@@ -272,83 +439,9 @@ export async function POST(request: Request) {
     }
 
     for (let i = 1; i < linhas.length; i++) {
-      const registro = montarRegistroGenerico(linhas[i], idx, empresaId);
-      if (!registro) {
-        erros++;
-        continue;
-      }
-      registros.push(registro);
+      classificarLinha(i + 1, montarRegistroGenerico(linhas[i], idx, empresaId), candidatos, divergencias);
     }
   }
 
-  // Se o mesmo CNPJ aparecer mais de uma vez na planilha, o Postgres recusa
-  // o upsert ("cannot affect row a second time") — deduplicamos mantendo a
-  // última ocorrência (a mais recente no arquivo) antes de gravar.
-  const registrosSemDuplicata = dedupePorChave(registros, (r) => r.cnpj);
-  const duplicadas = registros.length - registrosSemDuplicata.length;
-
-  // postos_gf tem UMA linha global por CNPJ (chave primária), marcada com o
-  // empresa_id do cliente que hoje "ativou" aquele posto na própria rede. Se
-  // a planilha trouxer um CNPJ que já pertence a OUTRO cliente, o RLS recusa
-  // a atualização de propósito (evita um cliente reatribuir silenciosamente
-  // um posto de outro) — em vez de abortar o lote inteiro de 500 linhas
-  // quando isso acontece, filtramos essas linhas antes de gravar e avisamos
-  // quantas foram puladas.
-  //
-  // Importante: essa checagem usa o client ADMIN (sem RLS), não o client de
-  // sessão — com RLS, a policy de leitura esconde justamente as linhas de
-  // OUTROS clientes (é o comportamento correto pra tela normal do app), então
-  // usar o client de sessão aqui faria o conflito passar despercebido e o
-  // erro voltaria a acontecer na hora de gravar.
-  const supabaseAdmin = createAdminClient();
-  const cnpjsDoArquivo = registrosSemDuplicata.map((r) => r.cnpj);
-  const donosAtuais = new Map<string, string | null>();
-  for (let i = 0; i < cnpjsDoArquivo.length; i += 1000) {
-    const { data: existentes } = await supabaseAdmin
-      .from("postos_gf")
-      .select("cnpj, empresa_id")
-      .in("cnpj", cnpjsDoArquivo.slice(i, i + 1000));
-    for (const p of existentes ?? []) donosAtuais.set(p.cnpj, p.empresa_id);
-  }
-
-  const registrosParaGravar: LinhaPostoGf[] = [];
-  let conflitantes = 0;
-  for (const registro of registrosSemDuplicata) {
-    const donoAtual = donosAtuais.get(registro.cnpj);
-    if (donoAtual && donoAtual !== empresaId) {
-      conflitantes++;
-      continue;
-    }
-    registrosParaGravar.push(registro);
-  }
-
-  // A gravação em si também usa o client admin: essa tela já é uma operação
-  // administrativa (o admin escolhe explicitamente o cliente dono da rede
-  // importada) e o conflito de propriedade — o único caso que realmente
-  // precisa ser bloqueado — já foi filtrado acima em código, com a
-  // visibilidade completa do admin. Depender do RLS aqui além disso só
-  // adiciona um jeito a mais de falhar (ex.: o usuário logado não ter vínculo
-  // em usuarios_empresas com o cliente selecionado), sem proteção adicional.
-  let sucesso = 0;
-  const tamanhoLote = 500;
-  for (let i = 0; i < registrosParaGravar.length; i += tamanhoLote) {
-    const lote = registrosParaGravar.slice(i, i + tamanhoLote);
-    const { error } = await supabaseAdmin.from("postos_gf").upsert(lote, { onConflict: "cnpj" });
-    if (error) {
-      return NextResponse.json<ResultadoImportacaoPostosGf>({
-        erro: `Falha ao gravar a partir da linha ${i + 2}: ${error.message}. Linhas já gravadas até aqui foram mantidas.`,
-      });
-    }
-    sucesso += lote.length;
-  }
-
-  revalidatePath("/postos");
-
-  return NextResponse.json<ResultadoImportacaoPostosGf>({
-    total: linhas.length - 1,
-    sucesso,
-    erros,
-    duplicadas,
-    conflitantes,
-  });
+  return finalizarImportacao(candidatos, empresaId, divergencias, linhas.length - 1);
 }

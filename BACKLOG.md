@@ -137,3 +137,18 @@ continua ruim depois do ajuste já aplicado.
 - Feito: página `/dashboard/preco-anp` (link no painel 10, cada combustível é clicável). RPC `cliente_preco_anp_detalhe` (jsonb, sem limite de linhas) + agregação no servidor em `lib/precoAnpDetalhe.ts` (testada). Mostra por posto, município, semana, 20 maiores desvios e "posto melhor na mesma cidade" (economia estimada, só postos já usados pela frota, mínimo 100 L).
 - Limite: só provedor com posto/município informado (Pró-Frotas) entra nas visões por posto/cidade; os demais caem em "não informado".
 - Ideia futura: exportar para Excel/PDF; alerta quando um posto passar X% da ANP por N semanas.
+
+## PWA Cliente: painéis KMV-315 (28/11/2026)
+- Feito (Flutter, aba Indicadores Avançados): km/L corrigido com coluna Confiança no painel 8; painéis 10 (Preço vs. ANP), 11 (Mix) e 12 (Não autorizadas); tela de drill down `/dashboard/preco-anp`. Código em `features/dashboard/` (provider `paineis_kmv_provider.dart`, widgets `paineis_kmv_widgets.dart`, tela `preco_anp_detalhe_screen.dart`).
+- Não validado em máquina com Flutter (o ambiente do Claude não roda `flutter analyze`): rodar `flutter analyze` e testar no navegador antes de publicar.
+- Pendente: PWA do Motorista não tem estes painéis (são de gestão); painéis ocultos por preferência (ConfigPaineis) ainda não existem no PWA.
+
+## PWA Cliente: Inteligência de Rede — histórico agregado (29/11/2026)
+- Causa: o app ainda chamava `historico_precos_detalhado` (função removida do banco; antes, truncada em 1.000 linhas pelo PostgREST, o que fazia os gráficos pararem em setembro). Tendência × Sazonalidade, Evolução Temporal e Cruzamentos dependiam dela.
+- Feito: provider usa `historico_precos_tendencia_agregada` e `historico_precos_postos_agregado` (mesmas da web) e a nova RPC `historico_precos_volatilidade_semanal` (volatilidade semanal exata no banco). Telas adaptadas (desvio padrão por posto reconstruído via soma e soma de quadrados).
+- Não validado com `flutter analyze` (o ambiente do Claude não roda Flutter).
+
+## Importações: divergências visíveis e corrigíveis (29/11/2026)
+- Feito (Preços de postos e Postos): as rotas devolvem cada linha com problema e o motivo; a tela lista em grupos SEPARADOS: Erros (editáveis: CNPJ, combustível, preço, data), Repetidas (informativo: mostra qual linha da planilha valeu) e, em Postos, Conflitos (CNPJ que já pertence a outro cliente, editável por causa de digitação). O usuário corrige e reenvia só essas linhas (JSON, mesma rota). Componente reutilizável `PainelDivergencias` e lib `divergenciasImportacao` (testada).
+- Limites: lista mostra até 500 linhas por grupo (o resto vira contagem); reenvio até 1.000 linhas.
+- Pendente: aplicar o mesmo painel em Veículos, Motoristas, Centros de custo, Usuários e Abastecimentos (já devolvem as linhas, mas sem edição/reenvio), e na importação ANP.

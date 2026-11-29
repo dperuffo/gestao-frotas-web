@@ -2,14 +2,31 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lerAba, indiceColunas, texto, textoOuNull, numero, data as celulaData, dedupePorChave } from "@/lib/xlsx";
+import { lerAba, indiceColunas, texto, textoOuNull, numero, data as celulaData } from "@/lib/xlsx";
+import {
+  camposComoTexto,
+  dedupeComRepetidas,
+  limitarLista,
+  somenteChaves,
+  type ComLinha,
+  type Divergencia,
+  type Repetida,
+} from "@/lib/divergenciasImportacao";
 import { normalizarCNPJ, resolverUf } from "@/lib/utils";
 import type { Database } from "@/types/database.types";
 import { verificarLimite, ipDaRequisicao, respostaLimiteExcedido } from "@/lib/rateLimit";
 
 export type ResultadoImportacaoPrecos =
   | { erro: string }
-  | { total: number; sucesso: number; erros: number; duplicadas: number };
+  | {
+      total: number;
+      sucesso: number;
+      erros: number; // linhas com erro de dado (editáveis na tela)
+      duplicadas: number; // repetidas na planilha (informativo; NÃO entram em "erros")
+      divergencias: Divergencia[];
+      divergenciasOcultas: number; // erros além do limite listado
+      repetidas: Repetida[];
+    };
 
 type LinhaPreco = Database["public"]["Tables"]["historico_precos"]["Insert"];
 
@@ -49,43 +66,156 @@ const COL = {
 // Combustível (combustivel) · Preço (preco) · Data de Vigência (data de
 // vigencia) · Data de Atualização (data de atualizacao) · Razão Social
 // (razao social) · Município (municipio) · UF (uf) · Bandeira (bandeira).
-function montarRegistroGenericoPreco(
-  linha: unknown[],
-  idx: Map<string, number>,
+// Campos de uma linha de preço que o usuário pode corrigir na tela (sempre como texto) e dados
+// da linha que ele não edita (voltam no reenvio, filtrados por EXTRAS_PERMITIDOS).
+const CAMPOS_EDITAVEIS = ["cnpj", "combustivel", "preco", "dataVigencia"] as const;
+const EXTRAS_PERMITIDOS = [
+  "data_atualizacao",
+  "razao_social",
+  "municipio",
+  "uf",
+  "codigo_profrotas",
+  "codigo_abadi",
+  "preco_anterior",
+  "preco_referencia",
+  "status",
+  "status_ponto_venda",
+  "origem_alteracao",
+  "bandeira",
+] as const;
+const FONTES_PERMITIDAS = ["preco_posto.xlsx", "modelo_padrao.xlsx"];
+const MAX_REENVIO = 1000;
+
+type CamposPreco = Record<(typeof CAMPOS_EDITAVEIS)[number], string>;
+type ExtrasPreco = Record<string, unknown>;
+type AvaliacaoPreco = { registro: LinhaPreco } | { motivo: string };
+
+// Valida UMA linha (vinda da planilha ou corrigida na tela) e devolve o registro pronto ou o
+// motivo exato da recusa — o mesmo critério para a importação e para o reenvio.
+function avaliarLinhaPreco(
+  campos: CamposPreco,
+  extras: ExtrasPreco,
+  fonte: string,
   empresaPorCnpj: Map<string, string | null>,
-  exigeEmpresaConhecida: boolean,
-): LinhaPreco | null {
+  isAdmin: boolean
+): AvaliacaoPreco {
+  const cnpj = normalizarCNPJ(campos.cnpj);
+  if (!cnpj) return { motivo: "CNPJ vazio" };
+  const combustivel = textoOuNull(campos.combustivel);
+  if (!combustivel) return { motivo: "Combustível vazio" };
+  const preco = numero(campos.preco);
+  if (preco === null) return { motivo: "Preço ausente ou em formato inválido" };
+  const dataRef = celulaData(campos.dataVigencia) ?? (typeof extras.data_atualizacao === "string" ? extras.data_atualizacao : null);
+  if (!dataRef) return { motivo: "Data de vigência ausente ou em formato inválido (use dd/mm/aaaa)" };
+
+  // Fase abre-import-precos-cliente — usuário de cliente só pode atualizar preço de posto que já
+  // faz parte da rede negociada da SUA empresa (ver comentário grande mais abaixo).
+  const empresaId = empresaPorCnpj.get(cnpj) ?? null;
+  if (!isAdmin && !empresaId) return { motivo: "CNPJ fora da rede negociada da sua empresa (confira se digitou certo)" };
+
+  return {
+    registro: {
+      ...(extras as Partial<LinhaPreco>),
+      cnpj,
+      combustivel,
+      preco,
+      data_ref: dataRef,
+      fonte,
+      empresa_id: empresaId,
+    },
+  };
+}
+
+function contextoDoPosto(extras: ExtrasPreco): string | undefined {
+  const nome = typeof extras.razao_social === "string" ? extras.razao_social : "";
+  const local = [extras.municipio, extras.uf].filter((v): v is string => typeof v === "string" && v !== "").join("/");
+  const t = [nome, local].filter(Boolean).join(" · ");
+  return t || undefined;
+}
+
+function divergenciaDe(linha: number, motivo: string, campos: CamposPreco, extras: ExtrasPreco, fonte: string): Divergencia {
+  return { linha, motivo, contexto: contextoDoPosto(extras), campos, extras, origem: fonte };
+}
+
+// Layout Pró-Frotas (posicional) — campos editáveis + extras da linha.
+function lerLinhaProFrotas(linha: unknown[]): { campos: CamposPreco; extras: ExtrasPreco } {
+  return {
+    campos: {
+      cnpj: texto(linha[COL.cnpj]),
+      combustivel: texto(linha[COL.produto]),
+      preco: texto(linha[COL.precoPosto]),
+      dataVigencia: textoOuNull(linha[COL.dataVigencia]) ?? "",
+    },
+    extras: {
+      data_atualizacao: celulaData(linha[COL.dataAtualizacao]),
+      razao_social: textoOuNull(linha[COL.pontoDeVenda]),
+      municipio: textoOuNull(linha[COL.cidade]),
+      uf: resolverUf(textoOuNull(linha[COL.uf])),
+      codigo_profrotas: textoOuNull(linha[COL.codigoProfrotas]),
+      codigo_abadi: textoOuNull(linha[COL.codigoAbadi]),
+      preco_anterior: numero(linha[COL.precoAnterior]),
+      preco_referencia: numero(linha[COL.precoReferencia]),
+      status: textoOuNull(linha[COL.status]),
+      status_ponto_venda: textoOuNull(linha[COL.statusPontoVenda]),
+      origem_alteracao: textoOuNull(linha[COL.origemAlteracao]),
+      bandeira: textoOuNull(linha[COL.bandeira]),
+    },
+  };
+}
+
+// Modelo padrão (cabeçalho por NOME de coluna) — Fase template-padrao-planilhas. Colunas
+// reconhecidas: CNPJ · Combustível · Preço · Data de Vigência · Data de Atualização · Razão Social ·
+// Município · UF · Bandeira (cnpj, combustivel, preco e ao menos uma das duas datas são obrigatórias).
+function lerLinhaGenerica(linha: unknown[], idx: Map<string, number>): { campos: CamposPreco; extras: ExtrasPreco } {
   const pegar = (nomeColuna: string) => {
     const i = idx.get(nomeColuna);
     return i === undefined ? undefined : linha[i];
   };
-  const cnpj = normalizarCNPJ(texto(pegar("cnpj")));
-  const combustivel = textoOuNull(pegar("combustivel"));
-  const preco = numero(pegar("preco"));
-  if (!cnpj || !combustivel || preco === null) return null;
-
-  const dataRef = celulaData(pegar("data de vigencia")) ?? celulaData(pegar("data de atualizacao"));
-  if (!dataRef) return null;
-
-  // Fase abre-import-precos-cliente — usuário de cliente só pode atualizar
-  // preço de posto que já faz parte da rede negociada da SUA empresa (ver
-  // comentário grande mais abaixo, junto do carregamento de empresaPorCnpj).
-  const empresaId = empresaPorCnpj.get(cnpj) ?? null;
-  if (exigeEmpresaConhecida && !empresaId) return null;
-
   return {
-    cnpj,
-    combustivel,
-    preco,
-    data_ref: dataRef,
-    data_atualizacao: celulaData(pegar("data de atualizacao")),
-    fonte: "modelo_padrao.xlsx",
-    razao_social: textoOuNull(pegar("razao social")),
-    municipio: textoOuNull(pegar("municipio")),
-    uf: resolverUf(textoOuNull(pegar("uf"))),
-    empresa_id: empresaId,
-    bandeira: textoOuNull(pegar("bandeira")),
+    campos: {
+      cnpj: texto(pegar("cnpj")),
+      combustivel: texto(pegar("combustivel")),
+      preco: texto(pegar("preco")),
+      dataVigencia: textoOuNull(pegar("data de vigencia")) ?? "",
+    },
+    extras: {
+      data_atualizacao: celulaData(pegar("data de atualizacao")),
+      razao_social: textoOuNull(pegar("razao social")),
+      municipio: textoOuNull(pegar("municipio")),
+      uf: resolverUf(textoOuNull(pegar("uf"))),
+      bandeira: textoOuNull(pegar("bandeira")),
+    },
   };
+}
+
+// Grava em lotes de 500. Devolve o total gravado ou a mensagem de falha.
+async function gravarPrecos(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  registros: LinhaPreco[]
+): Promise<{ sucesso: number } | { erro: string }> {
+  let sucesso = 0;
+  const tamanhoLote = 500;
+  for (let i = 0; i < registros.length; i += tamanhoLote) {
+    const lote = registros.slice(i, i + tamanhoLote);
+    const { error } = await supabase.from("historico_precos").upsert(lote, { onConflict: "cnpj,combustivel,data_ref" });
+    if (error) {
+      return { erro: `Falha ao gravar o lote que começa no registro ${i + 1}: ${error.message}. Registros já gravados até aqui foram mantidos.` };
+    }
+    sucesso += lote.length;
+  }
+  return { sucesso };
+}
+
+// Mesmo posto+combustível pode aparecer mais de uma vez na planilha com a mesma data resolvida (ex:
+// duas atualizações no mesmo dia) — o Postgres recusa o upsert nesse caso, então mantemos só a
+// última linha e listamos as descartadas (grupo "Repetidas", separado dos erros).
+function removerRepetidas(candidatos: ComLinha<LinhaPreco>[]) {
+  return dedupeComRepetidas(
+    candidatos,
+    (r) => `${r.cnpj}__${r.combustivel}__${r.data_ref}`,
+    (r) => `${r.cnpj} · ${r.combustivel} · ${r.data_ref}`,
+    (r) => [r.razao_social, [r.municipio, r.uf].filter(Boolean).join("/")].filter(Boolean).join(" · ") || undefined
+  );
 }
 
 // Fase corrige-bloqueio-cloudflare-waf — mesma razão do route.ts de
@@ -157,6 +287,55 @@ export async function POST(request: Request) {
   const limite = verificarLimite(`importar-precos:${ipDaRequisicao(request)}`, 15, 10 * 60 * 1000);
   if (!limite.permitido) return respostaLimiteExcedido(limite);
 
+  // Admin: rota cross-tenant por natureza (ver comentário grande acima) — usa service role, enxerga e
+  // grava em postos de qualquer cliente, CNPJ sem cliente ainda grava com empresa_id null de propósito.
+  //
+  // Cliente: usa o cliente de SESSÃO — a RLS de postos_gf e historico_precos já restringe
+  // automaticamente à rede do próprio usuário (e das empresas irmãs do mesmo grupo econômico, se
+  // houver). Nenhum filtro extra por empresa_id é necessário aqui: o que a SELECT abaixo devolve já É
+  // a rede dele.
+  const supabase = isAdmin ? createAdminClient() : supabaseSessao;
+
+  // Casa o CNPJ do posto com o cliente dono dele (se já estiver na rede negociada em postos_gf) para
+  // preencher empresa_id automaticamente. Pro caminho de cliente, isso também define quais CNPJs são
+  // "conhecidos" — os demais são rejeitados.
+  const { data: postos } = await supabase.from("postos_gf").select("cnpj, empresa_id");
+  const empresaPorCnpj = new Map((postos ?? []).map((p) => [normalizarCNPJ(p.cnpj), p.empresa_id]));
+
+  // ---- Reenvio das linhas corrigidas na tela (JSON) ----
+  if ((request.headers.get("content-type") ?? "").includes("application/json")) {
+    const corpo = (await request.json().catch(() => null)) as { itens?: Divergencia[] } | null;
+    const itens = Array.isArray(corpo?.itens) ? corpo.itens.slice(0, MAX_REENVIO) : [];
+    if (itens.length === 0) {
+      return NextResponse.json<ResultadoImportacaoPrecos>({ erro: "Nenhuma linha para reenviar." });
+    }
+    const candidatos: ComLinha<LinhaPreco>[] = [];
+    const divergencias: Divergencia[] = [];
+    for (const item of itens) {
+      const campos = camposComoTexto(item.campos, CAMPOS_EDITAVEIS) as CamposPreco;
+      const extras = somenteChaves(item.extras, EXTRAS_PERMITIDOS);
+      const fonte = FONTES_PERMITIDAS.includes(String(item.origem)) ? String(item.origem) : "preco_posto.xlsx";
+      const linha = Number.isFinite(item.linha) ? Number(item.linha) : 0;
+      const r = avaliarLinhaPreco(campos, extras, fonte, empresaPorCnpj, isAdmin);
+      if ("motivo" in r) divergencias.push(divergenciaDe(linha, r.motivo, campos, extras, fonte));
+      else candidatos.push({ linha, registro: r.registro });
+    }
+    const { unicos, repetidas } = removerRepetidas(candidatos);
+    const gravacao = await gravarPrecos(supabase, unicos.map((u) => u.registro));
+    if ("erro" in gravacao) return NextResponse.json<ResultadoImportacaoPrecos>({ erro: gravacao.erro });
+    revalidatePath("/postos");
+    revalidatePath("/inteligencia-rede");
+    return NextResponse.json<ResultadoImportacaoPrecos>({
+      total: itens.length,
+      sucesso: gravacao.sucesso,
+      erros: divergencias.length,
+      duplicadas: repetidas.length,
+      divergencias,
+      divergenciasOcultas: 0,
+      repetidas,
+    });
+  }
+
   const formData = await request.formData();
 
   const arquivo = formData.get("arquivo");
@@ -181,81 +360,17 @@ export async function POST(request: Request) {
     }
   }
 
-  // Admin: rota cross-tenant por natureza (ver comentário grande acima) —
-  // usa service role, enxerga e grava em postos de qualquer cliente, CNPJ
-  // sem cliente ainda grava com empresa_id null de propósito.
-  //
-  // Cliente: usa o cliente de SESSÃO — a RLS de postos_gf e historico_precos
-  // já restringe automaticamente à rede do próprio usuário (e das empresas
-  // irmãs do mesmo grupo econômico, se houver). Nenhum filtro extra por
-  // empresa_id é necessário aqui: o que a SELECT abaixo devolve já É a rede
-  // dele.
-  const supabase = isAdmin ? createAdminClient() : supabaseSessao;
+  const candidatos: ComLinha<LinhaPreco>[] = [];
+  const divergencias: Divergencia[] = [];
+  const fonte = usaLayoutProFrotas ? "preco_posto.xlsx" : "modelo_padrao.xlsx";
 
-  // Casa o CNPJ do posto com o cliente dono dele (se já estiver na rede
-  // negociada em postos_gf) para preencher empresa_id automaticamente. Pro
-  // caminho de cliente, isso também define quais CNPJs são "conhecidos" —
-  // os demais são rejeitados logo abaixo.
-  const { data: postos } = await supabase.from("postos_gf").select("cnpj, empresa_id");
-  const empresaPorCnpj = new Map((postos ?? []).map((p) => [normalizarCNPJ(p.cnpj), p.empresa_id]));
-
-  const registros: LinhaPreco[] = [];
-  let erros = 0;
-
-  if (usaLayoutProFrotas) {
-    for (let i = 1; i < linhas.length; i++) {
-      const linha = linhas[i];
-      const cnpj = normalizarCNPJ(texto(linha[COL.cnpj]));
-      const combustivel = textoOuNull(linha[COL.produto]);
-      const preco = numero(linha[COL.precoPosto]);
-
-      if (!cnpj || !combustivel || preco === null) {
-        erros++;
-        continue;
-      }
-
-      const dataRef = celulaData(linha[COL.dataVigencia]) ?? celulaData(linha[COL.dataAtualizacao]);
-      if (!dataRef) {
-        erros++;
-        continue;
-      }
-
-      const empresaId = empresaPorCnpj.get(cnpj) ?? null;
-      if (!isAdmin && !empresaId) {
-        // CNPJ fora da rede negociada do cliente — não cria posto novo nem
-        // atualiza preço de posto de outro cliente.
-        erros++;
-        continue;
-      }
-
-      registros.push({
-        cnpj,
-        combustivel,
-        preco,
-        data_ref: dataRef,
-        data_atualizacao: celulaData(linha[COL.dataAtualizacao]),
-        fonte: "preco_posto.xlsx",
-        razao_social: textoOuNull(linha[COL.pontoDeVenda]),
-        municipio: textoOuNull(linha[COL.cidade]),
-        uf: resolverUf(textoOuNull(linha[COL.uf])),
-        empresa_id: empresaId,
-        codigo_profrotas: textoOuNull(linha[COL.codigoProfrotas]),
-        codigo_abadi: textoOuNull(linha[COL.codigoAbadi]),
-        preco_anterior: numero(linha[COL.precoAnterior]),
-        preco_referencia: numero(linha[COL.precoReferencia]),
-        status: textoOuNull(linha[COL.status]),
-        status_ponto_venda: textoOuNull(linha[COL.statusPontoVenda]),
-        origem_alteracao: textoOuNull(linha[COL.origemAlteracao]),
-        bandeira: textoOuNull(linha[COL.bandeira]),
-      });
-    }
-  } else {
-    // Não é o layout Pró-Frotas (não tem aba "Preços") — tratamos como o
-    // modelo padrão genérico, mapeando por NOME de cabeçalho (ver
-    // montarRegistroGenericoPreco acima).
-    const idx = indiceColunas(linhas[0]);
-    const temColunasMinimas = idx.has("cnpj") && idx.has("combustivel") && idx.has("preco") &&
-      (idx.has("data de vigencia") || idx.has("data de atualizacao"));
+  let idx = new Map<string, number>();
+  if (!usaLayoutProFrotas) {
+    // Não é o layout Pró-Frotas (não tem aba "Preços") — tratamos como o modelo padrão genérico,
+    // mapeando por NOME de cabeçalho.
+    idx = indiceColunas(linhas[0]);
+    const temColunasMinimas =
+      idx.has("cnpj") && idx.has("combustivel") && idx.has("preco") && (idx.has("data de vigencia") || idx.has("data de atualizacao"));
     if (!temColunasMinimas) {
       return NextResponse.json<ResultadoImportacaoPrecos>({
         erro:
@@ -263,40 +378,31 @@ export async function POST(request: Request) {
           'modelo padrão (colunas "CNPJ", "Combustível", "Preço" e "Data de Vigência") — baixe o modelo padrão na tela de importação.',
       });
     }
-
-    for (let i = 1; i < linhas.length; i++) {
-      const registro = montarRegistroGenericoPreco(linhas[i], idx, empresaPorCnpj, !isAdmin);
-      if (!registro) {
-        erros++;
-        continue;
-      }
-      registros.push(registro);
-    }
   }
 
-  // Mesmo posto+combustível pode aparecer mais de uma vez na planilha com a
-  // mesma data resolvida (ex: duas atualizações no mesmo dia) — o Postgres
-  // recusa o upsert nesse caso, então deduplicamos mantendo a última linha.
-  const registrosSemDuplicata = dedupePorChave(registros, (r) => `${r.cnpj}__${r.combustivel}__${r.data_ref}`);
-  const duplicadas = registros.length - registrosSemDuplicata.length;
-
-  let sucesso = 0;
-  const tamanhoLote = 500;
-  for (let i = 0; i < registrosSemDuplicata.length; i += tamanhoLote) {
-    const lote = registrosSemDuplicata.slice(i, i + tamanhoLote);
-    const { error } = await supabase
-      .from("historico_precos")
-      .upsert(lote, { onConflict: "cnpj,combustivel,data_ref" });
-    if (error) {
-      return NextResponse.json<ResultadoImportacaoPrecos>({
-        erro: `Falha ao gravar a partir da linha ${i + 2}: ${error.message}. Linhas já gravadas até aqui foram mantidas.`,
-      });
-    }
-    sucesso += lote.length;
+  for (let i = 1; i < linhas.length; i++) {
+    const numeroLinha = i + 1; // linha na planilha (cabeçalho = 1)
+    const { campos, extras } = usaLayoutProFrotas ? lerLinhaProFrotas(linhas[i]) : lerLinhaGenerica(linhas[i], idx);
+    const r = avaliarLinhaPreco(campos, extras, fonte, empresaPorCnpj, isAdmin);
+    if ("motivo" in r) divergencias.push(divergenciaDe(numeroLinha, r.motivo, campos, extras, fonte));
+    else candidatos.push({ linha: numeroLinha, registro: r.registro });
   }
+
+  const { unicos, repetidas } = removerRepetidas(candidatos);
+  const gravacao = await gravarPrecos(supabase, unicos.map((u) => u.registro));
+  if ("erro" in gravacao) return NextResponse.json<ResultadoImportacaoPrecos>({ erro: gravacao.erro });
 
   revalidatePath("/postos");
   revalidatePath("/inteligencia-rede");
 
-  return NextResponse.json<ResultadoImportacaoPrecos>({ total: linhas.length - 1, sucesso, erros, duplicadas });
+  const lista = limitarLista(divergencias);
+  return NextResponse.json<ResultadoImportacaoPrecos>({
+    total: linhas.length - 1,
+    sucesso: gravacao.sucesso,
+    erros: divergencias.length,
+    duplicadas: repetidas.length,
+    divergencias: lista.itens,
+    divergenciasOcultas: lista.ocultas,
+    repetidas: limitarLista(repetidas).itens,
+  });
 }
