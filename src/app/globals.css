@@ -195,3 +195,14 @@ body {
 .label-dark {
   @apply mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300;
 }
+
+/* Modo escuro: o popup do Leaflet vem com fundo branco fixo, mas o conteúdo usa
+   classes dark: (texto claro). Escurece o balão para os dois combinarem. */
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+  background: #1e293b;
+  color: #f1f5f9;
+}
+.dark .leaflet-popup-close-button {
+  color: #cbd5e1 !important;
+}

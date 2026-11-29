@@ -269,7 +269,7 @@ export default function MapaRota({
       </MapContainer>
 
       {legenda.length > 0 && (
-        <div className="absolute bottom-2 left-2 z-[1000] max-h-[45%] max-w-[55%] overflow-y-auto rounded-lg bg-white/95 p-2 text-xs shadow-md">
+        <div className="absolute bottom-2 left-2 z-[1000] max-h-[45%] max-w-[55%] overflow-y-auto rounded-lg bg-white/95 p-2 text-xs shadow-md dark:bg-slate-800/95">
           {legenda.map((l) => (
             <div key={`${l.cor}__${l.label}`} className="flex items-center gap-1.5 py-0.5">
               <span
@@ -283,7 +283,7 @@ export default function MapaRota({
       )}
 
       {rotasParaDesenhar.length > 1 && (
-        <div className="absolute right-2 top-2 z-[1000] rounded-lg bg-white/95 p-2 text-xs shadow-md">
+        <div className="absolute right-2 top-2 z-[1000] rounded-lg bg-white/95 p-2 text-xs shadow-md dark:bg-slate-800/95">
           <div className="flex items-center gap-1.5 py-0.5">
             <span className="inline-block h-0.5 w-5 shrink-0 bg-frota-600" />
             <span className="text-slate-700 dark:text-slate-300">Rota selecionada</span>
