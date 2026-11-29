@@ -81,3 +81,13 @@ export function camposComoTexto(entrada: unknown, chaves: readonly string[]): Re
   }
   return saida;
 }
+
+// Valores de uma linha da planilha, por nome de coluna (cabeçalho em minúsculas) — é o que o usuário
+// edita na tela e o que volta no reenvio para virar uma mini-planilha corrigida.
+export function camposDaLinha(cabecalho: string[], colunas: string[]): Record<string, string> {
+  const saida: Record<string, string> = {};
+  cabecalho.forEach((nome, i) => {
+    if (nome) saida[nome] = (colunas[i] ?? "").trim();
+  });
+  return saida;
+}

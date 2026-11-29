@@ -7,6 +7,20 @@ import {
   type LinhaResultado,
 } from "../actions";
 import { calcularPaginacao } from "@/components/Paginacao";
+import { CorrecaoImportacao } from "@/components/CorrecaoImportacao";
+import { recontar } from "@/lib/reenvioPlanilha";
+
+// Colunas da planilha que o usuário pode corrigir na tela (as demais seguem junto no reenvio).
+const COLUNAS = [
+  { chave: "nome_completo", rotulo: "Nome completo", largura: "w-44" },
+  { chave: "cpf", rotulo: "CPF", largura: "w-32" },
+  { chave: "cnpj_cliente", rotulo: "CNPJ do cliente", largura: "w-40" },
+  { chave: "telefone", rotulo: "Telefone", largura: "w-28" },
+  { chave: "email", rotulo: "E-mail", largura: "w-44" },
+  { chave: "cnh", rotulo: "CNH", largura: "w-28" },
+  { chave: "cnh_vencimento", rotulo: "Venc. CNH", largura: "w-28" },
+  { chave: "centro_custo", rotulo: "Centro de custo", largura: "w-32" },
+];
 
 // Fase Indicador-Progresso-Import (12/08/2026) — mesma mudança aplicada em
 // veiculos/importar/_components/ImportForm.tsx: a importação acontece em
@@ -163,6 +177,29 @@ export function ImportForm() {
         <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
           {erro}
         </div>
+      )}
+
+      {resultado && (
+        <CorrecaoImportacao
+          linhas={resultado.linhas}
+          colunas={COLUNAS}
+          reenviarArquivo={async (arquivo) => {
+            // Mesma importação em duas etapas, só com as linhas corrigidas (poucas, sem barra de progresso).
+            const fd = new FormData();
+            fd.set("arquivo", arquivo);
+            const prep = await prepararImportacaoMotoristas(fd);
+            if ("erro" in prep) return prep;
+            const linhas: LinhaResultado[] = [...prep.errosIniciais];
+            for (let i = 0; i < prep.preparadas.length; i += TAMANHO_LOTE) {
+              linhas.push(...(await processarLoteMotoristas(prep.preparadas.slice(i, i + TAMANHO_LOTE))));
+            }
+            return linhas;
+          }}
+          onAtualizar={(novas) => {
+            const ordenadas = [...novas].sort((a, b) => a.linha - b.linha);
+            setResultado({ ...resultado, ...recontar(ordenadas), linhas: ordenadas });
+          }}
+        />
       )}
 
       {resultado && (

@@ -6,12 +6,14 @@ import { lerPlanilhaComoTexto } from "@/lib/xlsx";
 import { normalizarCNPJ, normalizarCPF, dataHoraBrParaIso } from "@/lib/utils";
 import { garantirVeiculoCadastrado, garantirMotoristaCadastrado } from "@/lib/cadastrosAutomaticos";
 import { empresaDonaDoVeiculoAcao } from "@/lib/empresasGrupo";
+import { camposDaLinha } from "@/lib/divergenciasImportacao";
 
 export type LinhaResultado = {
   linha: number;
   identificacao: string;
   status: "ok" | "erro";
   mensagem: string;
+  campos?: Record<string, string>; // valores da linha (só nas com erro) — base da correção na tela
 };
 
 export type ResultadoImportacao =
@@ -182,6 +184,7 @@ export async function importarAbastecimentos(
         identificacao: placa || "(sem placa)",
         status: "erro",
         mensagem: e instanceof Error ? e.message : "Erro desconhecido.",
+        campos: camposDaLinha(cabecalho, colunas),
       });
     }
   }

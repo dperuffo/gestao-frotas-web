@@ -1,5 +1,6 @@
 "use server";
 
+import { camposDaLinha } from "@/lib/divergenciasImportacao";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { lerPlanilhaComoTexto } from "@/lib/xlsx";
@@ -15,6 +16,7 @@ export type LinhaResultado = {
   identificacao: string;
   status: "ok" | "erro";
   mensagem: string;
+  campos?: Record<string, string>; // valores da linha (só nas com erro) — base da correção na tela
 };
 
 const COLUNAS_OBRIGATORIAS = ["nome_completo", "cpf", "cnpj_cliente"];
@@ -32,6 +34,7 @@ type Irmao = { motorista_id: string; empresa_id: string; empresa_nome: string };
 // grava só o pedaço que o navegador mandar de cada vez.
 export type LinhaPreparada = {
   numeroLinha: number;
+  campos: Record<string, string>; // linha original, para devolver na tela se a gravação falhar
   nomeCompleto: string;
   cpf: string;
   empresaId: string;
@@ -109,6 +112,7 @@ export async function prepararImportacaoMotoristas(
 
   type LinhaValida = {
     numeroLinha: number;
+    campos: Record<string, string>;
     nomeCompleto: string;
     cpf: string;
     chave: string;
@@ -194,6 +198,7 @@ export async function prepararImportacaoMotoristas(
 
       validas.push({
         numeroLinha,
+        campos: camposDaLinha(cabecalho, colunas),
         nomeCompleto,
         cpf,
         chave: `${empresaId}|${normalizarCpf(cpf)}`,
@@ -209,6 +214,7 @@ export async function prepararImportacaoMotoristas(
         identificacao: nomeCompleto || cpf || "(sem identificação)",
         status: "erro",
         mensagem: e instanceof Error ? e.message : "Erro desconhecido.",
+        campos: camposDaLinha(cabecalho, colunas),
       });
     }
   }
@@ -273,6 +279,7 @@ export async function prepararImportacaoMotoristas(
     const irmaosAtivos = temCaracteristicas ? irmaosAtivosDoGrupo(v) : [];
     return {
       numeroLinha: v.numeroLinha,
+      campos: v.campos,
       nomeCompleto: v.nomeCompleto,
       cpf: v.cpf,
       empresaId: v.empresaId,
@@ -365,6 +372,7 @@ export async function processarLoteMotoristas(
           identificacao: `${v.nomeCompleto} (${v.cpf})`,
           status: "erro",
           mensagem: e instanceof Error ? e.message : "Erro desconhecido.",
+          campos: v.campos,
         });
       }
     }),

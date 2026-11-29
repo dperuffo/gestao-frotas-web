@@ -7,12 +7,14 @@ import { lerPlanilhaComoTexto } from "@/lib/xlsx";
 import { normalizarCNPJ } from "@/lib/utils";
 import { PERFIS, type Perfil } from "@/lib/constants";
 import { invalidarCacheUsuarios } from "@/lib/dadosUsuarioCache";
+import { camposDaLinha } from "@/lib/divergenciasImportacao";
 
 export type LinhaResultado = {
   linha: number;
   email: string;
   status: "ok" | "erro";
   mensagem: string;
+  campos?: Record<string, string>; // valores da linha (só nas com erro) — base da correção na tela
 };
 
 export type ResultadoImportacao =
@@ -141,6 +143,7 @@ export async function importarUsuarios(
         email: email || "(sem e-mail)",
         status: "erro",
         mensagem: e instanceof Error ? e.message : "Erro desconhecido.",
+        campos: camposDaLinha(cabecalho, colunas),
       });
     }
   }

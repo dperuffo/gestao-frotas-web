@@ -1,5 +1,6 @@
 "use server";
 
+import { camposDaLinha } from "@/lib/divergenciasImportacao";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { lerPlanilhaComoTexto, data as parseData } from "@/lib/xlsx";
@@ -17,6 +18,7 @@ export type LinhaResultado = {
   identificacao: string;
   status: "ok" | "erro";
   mensagem: string;
+  campos?: Record<string, string>; // valores da linha (só nas com erro) — base da correção na tela
 };
 
 function numeroOuNull(valor: string) {
@@ -71,6 +73,7 @@ type Irmao = { veiculo_id: string; empresa_id: string; empresa_nome: string };
 // milhares de linhas de uma vez.
 export type LinhaPreparada = {
   numeroLinha: number;
+  campos: Record<string, string>; // linha original, para devolver na tela se a gravação falhar
   placa: string;
   empresaId: string;
   empresaNome: string;
@@ -175,6 +178,7 @@ export async function prepararImportacaoVeiculos(
 
   type LinhaValida = {
     numeroLinha: number;
+    campos: Record<string, string>;
     placa: string;
     chave: string;
     empresaId: string;
@@ -301,6 +305,7 @@ export async function prepararImportacaoVeiculos(
 
       validas.push({
         numeroLinha,
+        campos: camposDaLinha(cabecalho, colunas),
         placa,
         chave: `${normalizarChave(cnpjFrota)}|${normalizarChave(placa)}`,
         empresaId,
@@ -315,6 +320,7 @@ export async function prepararImportacaoVeiculos(
         identificacao: placa || "(sem placa)",
         status: "erro",
         mensagem: e instanceof Error ? e.message : "Erro desconhecido.",
+        campos: camposDaLinha(cabecalho, colunas),
       });
     }
   }
@@ -390,6 +396,7 @@ export async function prepararImportacaoVeiculos(
     const irmaosAtivos = temCaracteristicas ? irmaosAtivosDoGrupo(v) : [];
     return {
       numeroLinha: v.numeroLinha,
+      campos: v.campos,
       placa: v.placa,
       empresaId: v.empresaId,
       empresaNome: nomePorEmpresaId.get(v.empresaId) ?? "empresa desta linha",
@@ -494,6 +501,7 @@ export async function processarLoteVeiculos(
           identificacao: v.placa,
           status: "erro",
           mensagem: e instanceof Error ? e.message : "Erro desconhecido.",
+          campos: v.campos,
         });
       }
     }),

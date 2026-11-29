@@ -4,12 +4,14 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { lerPlanilhaComoTexto } from "@/lib/xlsx";
 import { normalizarCNPJ } from "@/lib/utils";
+import { camposDaLinha } from "@/lib/divergenciasImportacao";
 
 export type LinhaResultado = {
   linha: number;
   identificacao: string;
   status: "ok" | "erro";
   mensagem: string;
+  campos?: Record<string, string>; // valores da linha (só nas com erro) — base da correção na tela
 };
 
 export type ResultadoImportacao =
@@ -112,6 +114,7 @@ export async function importarCentrosCusto(
         identificacao: nome || "(sem identificação)",
         status: "erro",
         mensagem: e instanceof Error ? e.message : "Erro desconhecido.",
+        campos: camposDaLinha(cabecalho, colunas),
       });
     }
   }

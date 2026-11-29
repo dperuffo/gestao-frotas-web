@@ -2,6 +2,18 @@
 
 import { useRef, useState, useTransition } from "react";
 import { importarUsuarios, type ResultadoImportacao } from "../actions";
+import { CorrecaoImportacao } from "@/components/CorrecaoImportacao";
+import { recontar } from "@/lib/reenvioPlanilha";
+
+// Colunas da planilha que o usuário pode corrigir na tela (as demais seguem junto no reenvio).
+const COLUNAS = [
+  { chave: "nome", rotulo: "Nome", largura: "w-40" },
+  { chave: "email", rotulo: "E-mail", largura: "w-48" },
+  { chave: "perfil", rotulo: "Perfil", largura: "w-32" },
+  { chave: "cnpj_cliente", rotulo: "CNPJ do cliente", largura: "w-40" },
+  { chave: "cpf", rotulo: "CPF", largura: "w-32" },
+  { chave: "telefone", rotulo: "Telefone", largura: "w-32" },
+];
 
 export function ImportForm() {
   const formRef = useRef<HTMLFormElement>(null);
@@ -34,6 +46,20 @@ export function ImportForm() {
 
       {resultado && "erro" in resultado && (
         <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{resultado.erro}</div>
+      )}
+
+      {resultado && "linhas" in resultado && (
+        <CorrecaoImportacao
+          linhas={resultado.linhas}
+          colunas={COLUNAS}
+          reenviarArquivo={async (arquivo) => {
+            const fd = new FormData();
+            fd.set("arquivo", arquivo);
+            const r = await importarUsuarios(undefined, fd);
+            return "erro" in r ? r : r.linhas;
+          }}
+          onAtualizar={(novas) => setResultado({ ...resultado, ...recontar(novas), linhas: novas })}
+        />
       )}
 
       {resultado && "linhas" in resultado && (
