@@ -6015,6 +6015,10 @@ export interface Database {
         Args: { p_solicitacao_id: string };
         Returns: undefined;
       };
+      excluir_solicitacao_aprovacao: {
+        Args: { p_solicitacao_id: string };
+        Returns: undefined;
+      };
       coletar_sinais_insights_ia: {
         Args: { p_empresa_id: string };
         Returns: {
