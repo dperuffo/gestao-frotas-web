@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { cancelarSolicitacaoAcao, decidirSolicitacaoAcao, marcarExecutadaAcao } from "../actions";
+import { cancelarSolicitacaoAcao, decidirSolicitacaoAcao, excluirSolicitacaoAcao, marcarExecutadaAcao } from "../actions";
 
 // Fase Gestao-Controles (27/08/2026) — botões de decisão por linha. A
 // permissão de verdade (quem pode decidir o nível 2, por exemplo) é
@@ -40,6 +40,17 @@ export function AcoesSolicitacao({ id, status, categoria }: { id: string; status
     setErro(undefined);
     iniciar(async () => {
       const resultado = await cancelarSolicitacaoAcao(id);
+      if (resultado?.erro) setErro(resultado.erro);
+    });
+  }
+
+  // Solicitação feita com erro: apaga de vez (sem histórico). Não vale para
+  // executadas nem para as vinculadas a manutenção — a RPC recusa.
+  function excluir() {
+    if (!confirm("Excluir esta solicitação definitivamente? Isso não pode ser desfeito.")) return;
+    setErro(undefined);
+    iniciar(async () => {
+      const resultado = await excluirSolicitacaoAcao(id);
       if (resultado?.erro) setErro(resultado.erro);
     });
   }
@@ -88,6 +99,16 @@ export function AcoesSolicitacao({ id, status, categoria }: { id: string; status
             className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:underline"
           >
             Cancelar
+          </button>
+        )}
+        {status !== "executada" && (
+          <button
+            type="button"
+            disabled={pendente}
+            onClick={excluir}
+            className="text-xs font-medium text-red-600 hover:underline"
+          >
+            Excluir
           </button>
         )}
       </div>

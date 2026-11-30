@@ -82,3 +82,14 @@ export async function cancelarSolicitacaoAcao(solicitacaoId: string): Promise<{ 
   revalidatePath("/aprovacoes");
   return {};
 }
+
+// Exclusão definitiva de solicitação feita com erro (30/11/2026). Só vale para
+// as não executadas e sem manutenção vinculada — a RPC garante.
+export async function excluirSolicitacaoAcao(solicitacaoId: string): Promise<{ erro?: string }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("excluir_solicitacao_aprovacao", { p_solicitacao_id: solicitacaoId });
+  if (error) return { erro: error.message };
+
+  revalidatePath("/aprovacoes");
+  return {};
+}
