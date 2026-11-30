@@ -23,6 +23,7 @@ import { Users, Truck, Droplet, Wallet, AlertTriangle, Building2, Trophy } from 
 import { IndicadorColorido } from "@/components/IndicadorColorido";
 import { CabecalhoPagina } from "@/components/CabecalhoPagina";
 import { CampoPerguntaFni } from "../_components/CampoPerguntaFni";
+import { lerEscopo, lerResumoKpi, periodoMesAnterior } from "@/lib/kpis";
 
 function formatarMoeda(valor: number) {
   return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -70,14 +71,23 @@ const NOMES_MES = [
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
 ];
 
-type SearchParams = { empresa?: string; mesAno?: string; combustivel?: string };
+type SearchParams = { empresa?: string; mesAno?: string; combustivel?: string; escopo?: string };
 
 export default async function DashboardPage({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const { empresa: empresaParam, mesAno: mesAnoParam, combustivel: combustivelParam } = await searchParams;
+  const {
+    empresa: empresaParam,
+    mesAno: mesAnoParam,
+    combustivel: combustivelParam,
+    escopo: escopoParam,
+  } = await searchParams;
+  // Etapa 1 KPIs (30/11/2026) — seletor "Só esta empresa / Grupo consolidado".
+  // Padrão = empresa. Mesmo que alguém force ?escopo=grupo na URL, o banco
+  // (kpi_escopo) só soma as empresas do grupo que o usuário pode ver.
+  const escopoPedido = lerEscopo(escopoParam);
   // Fase Dashboard-Filtro-Combustivel (19/07) — pedido do Daniel: seletor de
   // combustível pros indicadores 2 (previsão de consumo), 3 (evolução do
   // preço médio, derivado do mesmo indicador 2) e 4/5 (volume por posto).
@@ -344,6 +354,9 @@ export default async function DashboardPage({
     { data: veiculosDaEmpresa },
     resumoAjustes,
     nomeUsuarioLogado,
+    { data: resumoKpiAtualRaw },
+    { data: resumoKpiAnteriorRaw },
+    { data: idsEmpresasGrupo },
   ] = await Promise.all([
     supabase.from("empresas").select("id", { count: "exact", head: true }),
     supabase.from("empresas").select("id", { count: "exact", head: true }).eq("status", "ativo"),
@@ -433,7 +446,38 @@ export default async function DashboardPage({
       const { data } = await supabase.from("usuarios_app").select("nome").eq("email", user.email).maybeSingle();
       return data?.nome ?? null;
     })(),
+    // Etapa 1 KPIs (30/11/2026) — cards de litros, valor e custo médio/litro
+    // passam a vir da camada única `kpi_resumo`: mesmo número que o PWA e a
+    // assistente, respeitando o PERÍODO selecionado (antes era sempre o mês
+    // corrente, mesmo escolhendo outro mês no seletor) e o escopo empresa/grupo.
+    empresaSelecionada
+      ? rpcCacheado(supabase, usuarioId, "kpi_resumo", {
+          p_empresa_id: empresaSelecionada,
+          p_inicio: dataInicioInd,
+          p_fim: dataFimInd,
+          p_escopo: escopoPedido,
+        })
+      : Promise.resolve({ data: null }),
+    empresaSelecionada
+      ? rpcCacheado(supabase, usuarioId, "kpi_resumo", {
+          p_empresa_id: empresaSelecionada,
+          p_inicio: periodoMesAnterior(indAno, indMes).inicio,
+          p_fim: periodoMesAnterior(indAno, indMes).fim,
+          p_escopo: escopoPedido,
+        })
+      : Promise.resolve({ data: null }),
+    // Quantas empresas do grupo econômico o usuário enxerga a partir da
+    // empresa selecionada — só mostramos o seletor de escopo se for > 1.
+    empresaSelecionada
+      ? rpcCacheado(supabase, usuarioId, "kpi_escopo", { p_empresa_id: empresaSelecionada, p_escopo: "grupo" })
+      : Promise.resolve({ data: null }),
   ]);
+
+  const qtdEmpresasGrupo = idsEmpresasGrupo?.length ?? 0;
+  const podeConsolidarGrupo = qtdEmpresasGrupo > 1;
+  const escopo = podeConsolidarGrupo ? escopoPedido : "empresa";
+  const resumoKpiAtual = lerResumoKpi(resumoKpiAtualRaw);
+  const resumoKpiAnterior = lerResumoKpi(resumoKpiAnteriorRaw);
 
   const totalVeiculos = empresaSelecionada ? (veiculosDaEmpresa ?? []).length : totalVeiculosGlobal;
   const veiculosAtivos = empresaSelecionada
@@ -449,14 +493,25 @@ export default async function DashboardPage({
     r.provedor,
     r.custo_combustivel,
   ]);
-  const litrosMes = (indicadoresPorProvedorMes ?? []).reduce((soma, r) => soma + (r.litros ?? 0), 0);
-  const valorMes = (indicadoresPorProvedorMes ?? []).reduce((soma, r) => soma + (r.custo_combustivel ?? 0), 0);
+  // Etapa 1 KPIs — com cliente selecionado, os 3 cards vêm do kpi_resumo
+  // (período selecionado + escopo). Sem cliente (visão de rede do admin) ou se
+  // o kpi_resumo falhar, segue o cálculo anterior (mês corrente, por provedor).
+  const usarKpiResumo = !!empresaSelecionada && resumoKpiAtual != null;
+  const litrosMes = usarKpiResumo
+    ? resumoKpiAtual.litros
+    : (indicadoresPorProvedorMes ?? []).reduce((soma, r) => soma + (r.litros ?? 0), 0);
+  const valorMes = usarKpiResumo
+    ? resumoKpiAtual.valorTotal
+    : (indicadoresPorProvedorMes ?? []).reduce((soma, r) => soma + (r.custo_combustivel ?? 0), 0);
   const custoMedioLitroMes = litrosMes > 0 ? valorMes / litrosMes : 0;
-  const litrosMesAnterior = (indicadoresPorProvedorMesAnterior ?? []).reduce((soma, r) => soma + (r.litros ?? 0), 0);
-  const valorMesAnterior = (indicadoresPorProvedorMesAnterior ?? []).reduce(
-    (soma, r) => soma + (r.custo_combustivel ?? 0),
-    0
-  );
+  const litrosMesAnterior = usarKpiResumo
+    ? resumoKpiAnterior?.litros ?? 0
+    : (indicadoresPorProvedorMesAnterior ?? []).reduce((soma, r) => soma + (r.litros ?? 0), 0);
+  const valorMesAnterior = usarKpiResumo
+    ? resumoKpiAnterior?.valorTotal ?? 0
+    : (indicadoresPorProvedorMesAnterior ?? []).reduce((soma, r) => soma + (r.custo_combustivel ?? 0), 0);
+  const subCardsKpi =
+    usarKpiResumo && escopo === "grupo" ? `Grupo · ${resumoKpiAtual.empresas} empresas` : undefined;
   const custoMedioLitroMesAnterior = litrosMesAnterior > 0 ? valorMesAnterior / litrosMesAnterior : 0;
   const deltaLitros = calcularDelta(litrosMes, litrosMesAnterior);
   const deltaValor = calcularDelta(valorMes, valorMesAnterior, { positivoQuandoCai: true });
@@ -675,6 +730,15 @@ export default async function DashboardPage({
                 </select>
               </div>
             )}
+            {podeConsolidarGrupo && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Visão</label>
+                <select name="escopo" defaultValue={escopo} className="input text-sm">
+                  <option value="empresa">Só esta empresa</option>
+                  <option value="grupo">Grupo consolidado ({qtdEmpresasGrupo} empresas)</option>
+                </select>
+              </div>
+            )}
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Período</label>
               <select name="mesAno" defaultValue={`${indAno}-${indMes}`} className="input text-sm">
@@ -690,6 +754,16 @@ export default async function DashboardPage({
             </button>
           </form>
         </div>
+        {escopo === "grupo" && (
+          // Etapa 1 KPIs — transparência enquanto a migração é feita painel a
+          // painel: deixa claro o que já soma o grupo e o que ainda não.
+          <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:bg-sky-950 dark:text-sky-200">
+            Visão do grupo consolidado ({qtdEmpresasGrupo} empresas): os cards de litros, valor e custo médio
+            por litro somam o grupo. Os demais painéis ainda mostram só{" "}
+            <span className="font-medium">{nomeEmpresaSelecionada ?? "a empresa selecionada"}</span> e serão
+            migrados para a visão consolidada nas próximas entregas.
+          </p>
+        )}
       </div>
 
       {empresaSelecionada && (
@@ -710,9 +784,9 @@ export default async function DashboardPage({
         <IndicadorColorido cor="violet" icon={Building2} label="Clientes ativos" valor={String(clientesAtivos ?? 0)} sub={`de ${totalClientes ?? 0}`} ajudaChave="dashboard.clientes_ativos" />
         <IndicadorColorido cor="sky" icon={Users} label="Motoristas ativos" valor={String(motoristasAtivos ?? 0)} sub={`de ${totalMotoristas ?? 0}`} ajudaChave="dashboard.motoristas_veiculos_ativos" />
         <IndicadorColorido cor="sky" icon={Truck} label="Veículos ativos" valor={String(veiculosAtivos ?? 0)} sub={`de ${totalVeiculos ?? 0}`} ajudaChave="dashboard.motoristas_veiculos_ativos" />
-        <IndicadorColorido cor="green" icon={Droplet} label="Litros no mês" valor={litrosMes.toLocaleString("pt-BR")} delta={deltaLitros} ajudaChave="dashboard.litros_mes" />
-        <IndicadorColorido cor="amber" icon={Wallet} label="Valor no mês" valor={formatarMoeda(valorMes)} delta={deltaValor} ajudaChave="dashboard.valor_mes" />
-        <IndicadorColorido cor="red" icon={AlertTriangle} label="Custo médio/litro" valor={formatarMoeda(custoMedioLitroMes)} delta={deltaCustoMedio} ajudaChave="dashboard.custo_medio_litro" />
+        <IndicadorColorido cor="green" icon={Droplet} label="Litros no mês" valor={Math.round(litrosMes).toLocaleString("pt-BR")} sub={subCardsKpi} delta={deltaLitros} ajudaChave="dashboard.litros_mes" />
+        <IndicadorColorido cor="amber" icon={Wallet} label="Valor no mês" valor={formatarMoeda(valorMes)} sub={subCardsKpi} delta={deltaValor} ajudaChave="dashboard.valor_mes" />
+        <IndicadorColorido cor="red" icon={AlertTriangle} label="Custo médio/litro" valor={formatarMoeda(custoMedioLitroMes)} sub={subCardsKpi} delta={deltaCustoMedio} ajudaChave="dashboard.custo_medio_litro" />
       </div>
 
       {!paineisOcultosSet.has("dashboard.destaque_mes") && empresaSelecionada && veiculoDestaque && veiculoDestaque.mediaKmL != null && (
