@@ -5,6 +5,7 @@ import type { Json } from "@/types/database.types";
 import { revalidatePath } from "next/cache";
 import Anthropic from "@anthropic-ai/sdk";
 import { resolverEmpresaAtual } from "@/lib/empresaAtual";
+import { resolverVisaoAssistente } from "@/lib/assistenteVisao";
 import { validarRegraConsumo } from "@/lib/regraConsumo";
 import { prepararAssistente, registrarConsumoAssistente, mensagemErroChaveCliente, type OrigemChave } from "@/lib/assistenteConsumo";
 import { perguntarAssistente, type MensagemChat, type ConsultaExecutada, type BlocoVisual, type PropostaAcao, type PropostaRegraConsumo, type PropostaCadastro } from "@/lib/assistenteIA";
@@ -48,9 +49,12 @@ export async function perguntarAssistenteAcao(
     if (!preparo.ok) return { erro: preparo.mensagem };
     origem = preparo.origem;
 
+    const contextoVisao = await resolverVisaoAssistente(supabase, empresaSelecionada, perfil);
     const { resposta, consultas, blocos, propostas } = await perguntarAssistente(perguntaLimpa, historico.slice(-12), supabase, {
       empresaId: empresaSelecionada,
-      empresaNome: nomeEmpresaSelecionada ?? null,
+      empresaNome: nomeEmpresaSelecionada ?? contextoVisao.empresaNome,
+      visao: contextoVisao.visao,
+      empresaCnpj: contextoVisao.empresaCnpj,
       chaveApi: preparo.chaveApi,
       medidor,
     });

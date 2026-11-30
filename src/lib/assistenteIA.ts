@@ -11,6 +11,7 @@ import {
   type MudancaCadastro,
 } from "@/lib/cadastroAssistente";
 import { conferirPermissaoCadastro, prepararCadastro } from "@/lib/cadastroAssistenteServidor";
+import { SYSTEM_PROMPT_POSTO, contextoPostoSelecionado, type VisaoAssistente } from "@/lib/assistentePosto";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -633,6 +634,38 @@ function clienteAnthropic(chaveCliente?: string | null): Anthropic {
 // requisição atual (autenticado como o usuário logado, então sujeito a RLS
 // normalmente) e devolve a resposta final em texto, junto com a lista de
 // consultas SQL realmente executadas (para transparência na UI).
+type ContextoAssistente = {
+  empresaId?: string | null;
+  empresaNome?: string | null;
+  visao?: VisaoAssistente;
+  empresaCnpj?: string | null;
+  semAcoes?: boolean;
+};
+
+function promptDoSistema(contexto?: ContextoAssistente): string {
+  if (contexto?.visao === "posto") {
+    return (
+      (contexto.empresaId ? SYSTEM_PROMPT_POSTO + contextoPostoSelecionado(contexto.empresaNome, contexto.empresaId, contexto.empresaCnpj) : SYSTEM_PROMPT_POSTO)
+    );
+  }
+  return (
+    (contexto?.empresaId
+      ? `${SYSTEM_PROMPT}\n\n## Cliente selecionado pelo usuário\nO usuário está trabalhando com a empresa "${contexto.empresaNome ?? ""}" (empresa_id = '${contexto.empresaId}'). Nas consultas de dados, FILTRE por esse empresa_id (nas tabelas que têm a coluna; em cadastro_veiculos use public.empresa_id_do_cnpj(cnpj_frota) = '${contexto.empresaId}') e diga na resposta que os números são dessa empresa.`
+      : SYSTEM_PROMPT) +
+    (contexto?.semAcoes
+      ? "\n\n## Canal somente leitura\nNeste canal você NÃO grava dados: não há ferramenta para cadastrar, alterar ou inativar veículo/motorista nem criar regras. Se o usuário pedir isso, diga em 1 frase que ele deve fazer pelo painel web (Veículos, Motoristas ou Parâmetros de uso) ou pelo Assistente do painel web."
+      : "")
+  );
+}
+
+function ferramentasDaVisao(contexto?: ContextoAssistente): Anthropic.Tool[] {
+  // Posto: só leitura, gráficos e ajuda (sem rota nem ferramentas de cadastro/regra de frota).
+  if (contexto?.visao === "posto") return [FERRAMENTA_SQL, FERRAMENTA_AJUDA, FERRAMENTA_GRAFICO];
+  return contexto?.semAcoes
+    ? [FERRAMENTA_SQL, FERRAMENTA_AJUDA, FERRAMENTA_GRAFICO, FERRAMENTA_ROTA]
+    : [FERRAMENTA_SQL, FERRAMENTA_AJUDA, FERRAMENTA_GRAFICO, FERRAMENTA_ROTA, FERRAMENTA_PROPOR_REGRA_CONSUMO, FERRAMENTA_PROPOR_CADASTRO];
+}
+
 export async function perguntarAssistente(
   pergunta: string,
   historico: MensagemChat[],
@@ -640,6 +673,9 @@ export async function perguntarAssistente(
   contexto?: {
     empresaId?: string | null;
     empresaNome?: string | null;
+    // Visão do usuário: "posto" (revendedor) usa outro prompt/schema e não tem rota nem ações de frota.
+    visao?: VisaoAssistente;
+    empresaCnpj?: string | null;
     chaveApi?: string | null;
     // Canal que não mostra cartões de confirmação (ex.: app do motorista): sem ferramentas que gravam.
     semAcoes?: boolean;
@@ -663,16 +699,8 @@ export async function perguntarAssistente(
     const resposta = await anthropic.messages.create({
       model: MODELO,
       max_tokens: 4096,
-      system:
-        (contexto?.empresaId
-          ? `${SYSTEM_PROMPT}\n\n## Cliente selecionado pelo usuário\nO usuário está trabalhando com a empresa "${contexto.empresaNome ?? ""}" (empresa_id = '${contexto.empresaId}'). Nas consultas de dados, FILTRE por esse empresa_id (nas tabelas que têm a coluna; em cadastro_veiculos use public.empresa_id_do_cnpj(cnpj_frota) = '${contexto.empresaId}') e diga na resposta que os números são dessa empresa.`
-          : SYSTEM_PROMPT) +
-        (contexto?.semAcoes
-          ? "\n\n## Canal somente leitura\nNeste canal você NÃO grava dados: não há ferramenta para cadastrar, alterar ou inativar veículo/motorista nem criar regras. Se o usuário pedir isso, diga em 1 frase que ele deve fazer pelo painel web (Veículos, Motoristas ou Parâmetros de uso) ou pelo Assistente do painel web."
-          : ""),
-      tools: contexto?.semAcoes
-        ? [FERRAMENTA_SQL, FERRAMENTA_AJUDA, FERRAMENTA_GRAFICO, FERRAMENTA_ROTA]
-        : [FERRAMENTA_SQL, FERRAMENTA_AJUDA, FERRAMENTA_GRAFICO, FERRAMENTA_ROTA, FERRAMENTA_PROPOR_REGRA_CONSUMO, FERRAMENTA_PROPOR_CADASTRO],
+      system: promptDoSistema(contexto),
+      tools: ferramentasDaVisao(contexto),
       messages: mensagens,
     });
     if (contexto?.medidor) {

@@ -4,6 +4,7 @@ import { perguntarAssistente, type MensagemChat } from "@/lib/assistenteIA";
 import type { Database } from "@/types/database.types";
 import { resolverCorsHeaders } from "@/lib/corsOrigens";
 import { verificarLimite } from "@/lib/rateLimit";
+import { resolverVisaoAssistente } from "@/lib/assistenteVisao";
 import { prepararAssistente, registrarConsumoAssistente, mensagemErroChaveCliente, type OrigemChave } from "@/lib/assistenteConsumo";
 
 // Fase FLT-2 — pedido do Daniel: expor o Assistente FNI também pro PWA
@@ -100,8 +101,13 @@ export async function POST(request: Request) {
     if (!preparo.ok) return NextResponse.json({ erro: preparo.mensagem }, { status: 402, headers: CORS_HEADERS });
     origem = preparo.origem;
 
+    // Posto revendedor usa o assistente com prompt/schema próprios (vendas, preços, faturas...).
+    const contextoVisao = await resolverVisaoAssistente(supabase as never, empresaConsumo, perfil as string | null);
     const { resposta, consultas, blocos } = await perguntarAssistente(pergunta, historico, supabase, {
       empresaId: empresaConsumo,
+      empresaNome: contextoVisao.empresaNome,
+      visao: contextoVisao.visao,
+      empresaCnpj: contextoVisao.empresaCnpj,
       chaveApi: preparo.chaveApi,
       medidor,
       semAcoes: true, // o app não exibe cartões de confirmação: nada de ferramentas que gravam

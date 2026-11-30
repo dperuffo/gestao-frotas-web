@@ -1171,7 +1171,7 @@ export default async function DashboardLayout({
       </main>
       </PainelMobile>
     </div>
-    {podeAcessarItem({ href: "/assistente" }) && <AssistenteAtalhos />}
+    {podeAcessarItem({ href: "/assistente" }) && <AssistenteAtalhos visao={ehPosto ? "posto" : "frota"} />}
     <MonitorInatividade minutos={logoutInatividadeMinutos} />
     </TourProvider>
   );

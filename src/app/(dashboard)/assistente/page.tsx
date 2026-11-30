@@ -5,6 +5,7 @@ import { resolverEmpresaAtual } from "@/lib/empresaAtual";
 import { ChatAssistente } from "./_components/ChatAssistente";
 import { PainelUsoAssistente } from "./_components/PainelUsoAssistente";
 import { AjudaIcon } from "@/components/ajuda/AjudaIcon";
+import { resolverVisaoAssistente } from "@/lib/assistenteVisao";
 
 export default async function AssistenteFniPage({
   searchParams,
@@ -26,6 +27,7 @@ export default async function AssistenteFniPage({
       ? supabase.from("usuarios_app").select("nome").ilike("email", user.email).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
+  const { visao } = await resolverVisaoAssistente(supabase, empresaSelecionada, perfil);
   const primeiroNome = perfilApp?.nome ? String(perfilApp.nome).trim().split(" ")[0] : undefined;
 
   return (
@@ -52,7 +54,9 @@ export default async function AssistenteFniPage({
           Assistente FNI <AjudaIcon chave="assistente.pergunta" />
         </h1>
         <p className="max-w-3xl text-sm text-white/80">
-          Pergunte em linguagem natural: o assistente consulta os dados em tempo real (só das empresas às quais você tem acesso), desenha gráficos, compara preços na rota e ajuda a cadastrar regras.
+          {visao === "posto"
+            ? "Pergunte em linguagem natural: o assistente consulta as vendas, preços, clientes, negociações, faturas e despesas do seu posto em tempo real, desenha gráficos e explica como usar a plataforma."
+            : "Pergunte em linguagem natural: o assistente consulta os dados em tempo real (só das empresas às quais você tem acesso), desenha gráficos, compara preços na rota e ajuda a cadastrar regras."}
         </p>
       </div>
       <PainelUsoAssistente empresaId={empresaSelecionada} perfil={perfil} />
@@ -63,6 +67,7 @@ export default async function AssistenteFniPage({
         empresaId={empresaSelecionada}
         empresas={empresas}
         perguntaInicial={pergunta?.slice(0, 2000)}
+        visao={visao}
       />
     </div>
   );

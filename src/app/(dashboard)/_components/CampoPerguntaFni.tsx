@@ -8,7 +8,7 @@ import { BotaoVoz } from "./BotaoVoz";
 
 // Cartão de destaque no Dashboard: o usuário pergunta direto e cai no Assistente
 // FNI com a resposta já a caminho.
-export function CampoPerguntaFni({ sugestoes, empresaId }: { sugestoes: string[]; empresaId?: string | null }) {
+export function CampoPerguntaFni({ sugestoes, empresaId, placeholder }: { sugestoes: string[]; empresaId?: string | null; placeholder?: string }) {
   const router = useRouter();
   const [texto, setTexto] = useState("");
 
@@ -34,7 +34,7 @@ export function CampoPerguntaFni({ sugestoes, empresaId }: { sugestoes: string[]
         <input
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
-          placeholder="Ex.: qual a previsão de gasto com combustível até o fim do mês?"
+          placeholder={placeholder ?? "Ex.: qual a previsão de gasto com combustível até o fim do mês?"}
           className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
           aria-label="Pergunta para o Assistente FNI"
         />

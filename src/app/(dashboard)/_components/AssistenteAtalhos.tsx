@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Sparkles, ArrowUp, X } from "lucide-react";
 import { BotaoVoz } from "./BotaoVoz";
-import { caminhoAssistenteComPergunta, sugestaoParaTela, TEMAS_ASSISTENTE } from "@/lib/assistenteTemas";
+import { caminhoAssistenteComPergunta, sugestaoParaTela, temasDaVisao } from "@/lib/assistenteTemas";
+import type { VisaoAssistente } from "@/lib/assistentePosto";
 
 // Acesso rápido ao Assistente FNI em qualquer tela: botão flutuante + atalho
 // Ctrl/Cmd+K. A pergunta abre /assistente já enviada (sem duplicar o chat aqui).
-export function AssistenteAtalhos() {
+export function AssistenteAtalhos({ visao = "frota" }: { visao?: VisaoAssistente }) {
   const pathname = usePathname();
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
@@ -38,7 +39,7 @@ export function AssistenteAtalhos() {
 
   if (pathname.startsWith("/assistente")) return null;
 
-  const sugestao = sugestaoParaTela(pathname);
+  const sugestao = sugestaoParaTela(pathname, visao);
 
   function perguntar(q: string) {
     const limpa = q.trim();
@@ -99,7 +100,7 @@ export function AssistenteAtalhos() {
                 ref={inputRef}
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
-                placeholder="Pergunte algo sobre sua frota…"
+                placeholder={visao === "posto" ? "Pergunte algo sobre o seu posto…" : "Pergunte algo sobre sua frota…"}
                 className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
                 aria-label="Pergunta para o Assistente FNI"
               />
@@ -114,7 +115,7 @@ export function AssistenteAtalhos() {
             </button>
             <p className="mb-1 mt-3 text-xs text-slate-500 dark:text-slate-400">Mais ideias</p>
             <div className="flex flex-wrap gap-2">
-              {TEMAS_ASSISTENTE.slice(0, 5).map((t) => (
+              {temasDaVisao(visao).slice(0, 5).map((t) => (
                 <button
                   key={t.id}
                   type="button"

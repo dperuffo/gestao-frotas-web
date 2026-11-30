@@ -10,6 +10,7 @@ import GraficoEvolutivoPostosLazy, { type PontoEvolutivoPostos } from "./Grafico
 // @/components/IndicadorColorido), agora chegando na visão posto.
 import { IndicadorColorido } from "@/components/IndicadorColorido";
 import { CampoPerguntaFni } from "../../_components/CampoPerguntaFni";
+import { exemplosDashboard } from "@/lib/assistenteTemas";
 import { ClipboardList, Droplet, Wallet, Tag, Receipt, Clock, Calendar, Users } from "lucide-react";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -208,10 +209,11 @@ export async function DashboardPosto({
       </div>
 
       <CampoPerguntaFni
+        empresaId={empresaPostoId}
+        placeholder={exemplosDashboard("posto").placeholder}
         sugestoes={[
-          "Como funciona a integração com o Pró-Frotas?",
-          "Como funciona o Pré-Pedido?",
-          "O que preciso configurar pra abastecimentos aparecerem certo nos indicadores?",
+          ...exemplosDashboard("posto").sugestoes,
+          "Como atualizo os preços do meu posto na FNI?",
         ]}
       />
 

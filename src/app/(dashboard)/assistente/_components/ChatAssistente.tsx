@@ -16,6 +16,10 @@ import {
   Copy,
   Check,
   Trash2,
+  Building2,
+  Tag,
+  Handshake,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -30,7 +34,8 @@ import {
   type MensagemSalva,
 } from "../actions";
 import type { MensagemChat, ConsultaExecutada, BlocoVisual, PropostaAcao } from "@/lib/assistenteIA";
-import { TEMAS_ASSISTENTE, CONTINUACOES_ASSISTENTE } from "@/lib/assistenteTemas";
+import { temasDaVisao, continuacoesDaVisao } from "@/lib/assistenteTemas";
+import type { VisaoAssistente } from "@/lib/assistentePosto";
 import BotaoBaixarPdfAssistenteLazy from "./BotaoBaixarPdfAssistenteLazy";
 import { BlocoVisualAssistente } from "./BlocoVisualAssistente";
 import { TextoMarkdown } from "./TextoMarkdown";
@@ -47,6 +52,13 @@ const ICONE_TEMA: Record<string, LucideIcon> = {
   regras: SettingsIcon,
   operacao: FileText,
   ajuda: HelpCircle,
+  // Visão posto
+  vendas: Coins,
+  clientes: Building2,
+  precos: Tag,
+  negociacoes: Handshake,
+  financeiro: Wallet,
+  ajustes: SettingsIcon,
 };
 
 const dataCurta = (iso: string) =>
@@ -61,13 +73,18 @@ export function ChatAssistente({
   empresaId,
   empresas,
   perguntaInicial,
+  visao = "frota",
 }: {
   usuarioEmail?: string;
   primeiroNome?: string;
   empresaId?: string | null;
   empresas: { id: string; nome: string }[];
   perguntaInicial?: string;
+  visao?: VisaoAssistente;
 }) {
+  const ehPosto = visao === "posto";
+  const temas = temasDaVisao(visao);
+  const continuacoes = continuacoesDaVisao(visao);
   const router = useRouter();
   const [mensagens, setMensagens] = useState<MensagemExibida[]>([]);
   const [pergunta, setPergunta] = useState("");
@@ -196,7 +213,7 @@ export function ChatAssistente({
       <input
         value={pergunta}
         onChange={(e) => setPergunta(e.target.value)}
-        placeholder="Pergunte algo sobre sua frota…"
+        placeholder={ehPosto ? "Pergunte algo sobre o seu posto…" : "Pergunte algo sobre sua frota…"}
         className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
         disabled={pending}
         aria-label="Pergunta para o Assistente FNI"
@@ -265,14 +282,16 @@ export function ChatAssistente({
         <div className="flex-1 overflow-y-auto p-5">
           <div className="mx-auto max-w-3xl">
             <h2 className="text-center text-xl font-semibold text-slate-900 dark:text-slate-100">
-              {primeiroNome ? `Olá, ${primeiroNome}. ` : "Olá. "}O que você quer saber sobre a frota?
+              {primeiroNome ? `Olá, ${primeiroNome}. ` : "Olá. "}{ehPosto ? "O que você quer saber sobre o seu posto?" : "O que você quer saber sobre a frota?"}
             </h2>
             <p className="mb-4 mt-1 text-center text-sm text-slate-500 dark:text-slate-400">
-              Pergunte, peça gráficos ou peça para cadastrar regras. Você confirma antes de qualquer alteração.
+              {ehPosto
+                ? "Pergunte sobre vendas, preços, clientes, negociações e faturas do seu posto, ou peça gráficos."
+                : "Pergunte, peça gráficos ou peça para cadastrar regras. Você confirma antes de qualquer alteração."}
             </p>
             {caixa}
             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {TEMAS_ASSISTENTE.map((tema) => {
+              {temas.map((tema) => {
                 const Icone = ICONE_TEMA[tema.id] ?? Sparkles;
                 return (
                   <div key={tema.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
@@ -414,7 +433,7 @@ export function ChatAssistente({
           <div className="border-t border-slate-200 p-3 dark:border-slate-700">
             {mostrarContinuacoes && (
               <div className="mb-2 flex flex-wrap gap-2">
-                {CONTINUACOES_ASSISTENTE.map((c) => (
+                {continuacoes.map((c) => (
                   <button
                     key={c}
                     type="button"
