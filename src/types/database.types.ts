@@ -670,6 +670,9 @@ export interface Database {
           role: string | null;
           ativo: boolean | null;
           created_at: string | null;
+          // Etapa 1 KPIs (30/11/2026) — 'grupo': enxerga todas as empresas do
+          // grupo econômico desta empresa; 'empresa': só esta empresa.
+          escopo: "empresa" | "grupo";
         };
         Insert: Partial<Database["public"]["Tables"]["usuarios_empresas"]["Row"]> & {
           user_email: string;
@@ -8225,6 +8228,34 @@ export interface Database {
       cliente_nao_autorizadas_motivo: {
         Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
         Returns: { motivo: string; tipo: string; qtd: number; qtd_veiculos: number; qtd_postos: number; total_periodo: number }[];
+      };
+      // Etapa 1 KPIs (30/11/2026) — camada única de indicadores. Todas passam por
+      // kpi_escopo (empresa | grupo, cruzado com o acesso do usuário).
+      kpi_escopo: {
+        Args: { p_empresa_id: string; p_escopo?: "empresa" | "grupo" };
+        Returns: string[];
+      };
+      kpi_resumo: {
+        Args: {
+          p_empresa_id: string;
+          p_inicio: string;
+          p_fim: string;
+          p_escopo?: "empresa" | "grupo";
+          p_tipo_data?: "operacao" | "faturamento";
+          p_filtros?: Json;
+        };
+        Returns: Json;
+      };
+      kpi_negadas: {
+        Args: {
+          p_empresa_id: string;
+          p_inicio: string;
+          p_fim: string;
+          p_escopo?: "empresa" | "grupo";
+          p_dimensao?: "motivo" | "posto" | "motorista" | "veiculo" | "dia" | "mes";
+          p_categoria?: string | null;
+        };
+        Returns: { chave: string; rotulo: string; qtd: number; valor: number; litros: number; principal_motivo: string }[];
       };
       cliente_preco_anp_detalhe: {
         Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
