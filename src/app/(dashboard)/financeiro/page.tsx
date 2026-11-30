@@ -15,6 +15,7 @@ import { IndicadoresFinanceirosFni } from "../_components/IndicadoresFinanceiros
 import { CobrancaEmAberto, type FaturaCobranca } from "./_components/CobrancaEmAberto";
 import { SecaoContasReceberFretes } from "./_components/SecaoContasReceberFretes";
 import { SecaoContasPagar } from "./_components/SecaoContasPagar";
+import { SecaoMovimentoBancario } from "./_components/SecaoMovimentoBancario";
 import GraficoEvolucaoFinanceiraLazy, { type PontoFinanceiro } from "./_components/GraficoEvolucaoFinanceiraLazy";
 import { FormularioOrcamento } from "./_components/FormularioOrcamento";
 import { FormularioCustoFixo } from "./_components/FormularioCustoFixo";
@@ -523,6 +524,12 @@ export default async function FinanceiroPage({
               </table>
             </div>
           )}
+
+          <SecaoMovimentoBancario
+            empresaId={empresaSelecionada}
+            inicioISO={paraISO(inicioMesAtual)}
+            fimISO={paraISO(fimMesAtual)}
+          />
 
           {dreFrota && <SecaoDreFrota dados={dreFrota} />}
 
