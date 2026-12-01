@@ -135,12 +135,31 @@ export default async function DashboardPage({
   // se for posto, desvia pra um dashboard próprio antes de rodar qualquer
   // consulta de Frota (evita até as queries desnecessárias abaixo).
   let segmentoSelecionado: string | null = null;
+  // Etapa 1 KPIs — empresas do grupo econômico que o usuário enxerga a partir
+  // da empresa selecionada. Resolvido junto com o segmento (mesma viagem ao
+  // banco, ambos em cache) para que TODAS as consultas abaixo já saiam com o
+  // escopo certo. O seletor "Visão" só aparece se o grupo tiver > 1 empresa.
+  let idsEmpresasGrupo: string[] | null = null;
   if (empresaSelecionada) {
-    segmentoSelecionado = await segmentoEmpresaCacheado(supabase, empresaSelecionada);
+    const [segmento, grupoRes] = await Promise.all([
+      segmentoEmpresaCacheado(supabase, empresaSelecionada),
+      rpcCacheado(supabase, usuarioId, "kpi_escopo", { p_empresa_id: empresaSelecionada, p_escopo: "grupo" }),
+    ]);
+    segmentoSelecionado = segmento;
+    idsEmpresasGrupo = grupoRes.data;
   }
   if (segmentoSelecionado === "Revenda" && empresaSelecionada) {
     return <DashboardPosto empresaPostoId={empresaSelecionada} nomeEmpresaSelecionada={nomeEmpresaSelecionada} />;
   }
+  const qtdEmpresasGrupo = idsEmpresasGrupo?.length ?? 0;
+  const podeConsolidarGrupo = qtdEmpresasGrupo > 1;
+  const escopo = podeConsolidarGrupo ? escopoPedido : "empresa";
+  // Empresas efetivamente somadas nos painéis (usado nas consultas diretas a tabelas).
+  const idsEscopo: string[] = empresaSelecionada
+    ? escopo === "grupo" && idsEmpresasGrupo
+      ? idsEmpresasGrupo
+      : [empresaSelecionada]
+    : [];
 
   // Perf (22/11/2026): o 2º grupo de indicadores (centro de custo, manutenção, variação de preço,
   // rankings...) só depende do cliente e do período — não do resultado do 1º grupo. Antes rodava
@@ -166,6 +185,7 @@ export default async function DashboardPage({
   const grupo2 = empresaSelecionada ? [
         rpcCacheado(supabase, usuarioId, "indicadores_centro_custo", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
@@ -175,32 +195,38 @@ export default async function DashboardPage({
         // GRUPO ECONÔMICO inteiro (ver manutencao_preditiva_base), deliberado
         // na tela dedicada /manutencao-preditiva (mostra `empresa_dona_nome`
         // de propósito), mas o card do dashboard tem que respeitar só a
-        // empresa escolhida no seletor único do topo -- daí `p_somente_empresa: true`.
-        rpcCacheado(supabase, usuarioId, "manutencao_preditiva_kpis", { p_empresa_id: empresaSelecionada, p_somente_empresa: true }),
+        // empresa escolhida no seletor único do topo -- daí `p_somente_empresa: true`
+        // (Etapa 1 KPIs: com a visão "Grupo consolidado", passa a somar o grupo).
+        rpcCacheado(supabase, usuarioId, "manutencao_preditiva_kpis", { p_empresa_id: empresaSelecionada, p_somente_empresa: escopo !== "grupo" }),
         rpcCacheado(supabase, usuarioId, "indicador_variacao_precos", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
         rpcCacheado(supabase, usuarioId, "indicador_consumo_diario", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
           p_combustivel: combustivelSelecionado,
         }),
         rpcCacheado(supabase, usuarioId, "indicador_padrao_dia_semana", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_dias_lookback: 90,
           p_combustivel: combustivelSelecionado,
         }),
         rpcCacheado(supabase, usuarioId, "indicador_volume_postos", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
           p_combustivel: combustivelSelecionado,
         }),
         rpcCacheado(supabase, usuarioId, "indicador_ranking_veiculos", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
           p_limit: 10,
@@ -208,6 +234,7 @@ export default async function DashboardPage({
         }),
         rpcCacheado(supabase, usuarioId, "indicador_ranking_motoristas", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
           p_limit: 10,
@@ -215,6 +242,7 @@ export default async function DashboardPage({
         }),
         rpcCacheado(supabase, usuarioId, "indicador_eficiencia_veiculos", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
@@ -225,6 +253,7 @@ export default async function DashboardPage({
         // desempenho_veiculos_grupo).
         rpcCacheado(supabase, usuarioId, "desempenho_veiculos_grupo", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
@@ -232,61 +261,72 @@ export default async function DashboardPage({
         // de hodômetro/abastecimento externo + selo de confiança por veículo.
         rpcCacheado(supabase, usuarioId, "indicador_rendimento_corrigido", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
         // KPI "Preço pago vs. referência ANP" (KMV-315): 6 meses até o mês selecionado.
         rpcCacheado(supabase, usuarioId, "cliente_saving_anp", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: paraDataISO(new Date(indAno, indMes - 6, 1)),
           p_data_fim: dataFimInd,
         }),
         // KPI "Mix de Combustíveis" (KMV-315): mês selecionado.
         rpcCacheado(supabase, usuarioId, "cliente_mix_combustiveis", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
         // KPI "Não autorizadas por motivo" (KMV-315): mês selecionado.
         rpcCacheado(supabase, usuarioId, "cliente_nao_autorizadas_motivo", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
         // KPIs de governança (KMV-315): frota ativa, qualidade do hodômetro e desvios de abastecimento.
         rpcCacheado(supabase, usuarioId, "cliente_frota_ativa", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
         rpcCacheado(supabase, usuarioId, "cliente_qualidade_hodometro", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
         rpcCacheado(supabase, usuarioId, "cliente_desvios_abastecimento", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
         // Restantes da matriz KMV-315: rankings extremos, gasto projetado, NF pendente e negociado vs. não negociado.
         rpcCacheado(supabase, usuarioId, "cliente_rankings_extremos", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
         rpcCacheado(supabase, usuarioId, "cliente_gasto_projecao", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
         rpcCacheado(supabase, usuarioId, "cliente_nf_pendente", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
         rpcCacheado(supabase, usuarioId, "cliente_negociado_vs_nao", {
           p_empresa_id: empresaSelecionada,
+          p_escopo: escopo,
           p_data_inicio: dataInicioInd,
           p_data_fim: dataFimInd,
         }),
@@ -326,9 +366,10 @@ export default async function DashboardPage({
     .limit(5);
 
   if (empresaSelecionada) {
-    queryMotoristasTotal = queryMotoristasTotal.eq("empresa_id", empresaSelecionada);
-    queryMotoristasAtivos = queryMotoristasAtivos.eq("empresa_id", empresaSelecionada);
-    queryCnhVencendo = queryCnhVencendo.eq("empresa_id", empresaSelecionada);
+    // Etapa 1 KPIs — idsEscopo = só a empresa ou as empresas do grupo (seletor "Visão").
+    queryMotoristasTotal = queryMotoristasTotal.in("empresa_id", idsEscopo);
+    queryMotoristasAtivos = queryMotoristasAtivos.in("empresa_id", idsEscopo);
+    queryCnhVencendo = queryCnhVencendo.in("empresa_id", idsEscopo);
   }
 
   // Fase UX-Navegacao (27/08/2026) — disparado em paralelo com o Promise.all
@@ -356,7 +397,6 @@ export default async function DashboardPage({
     nomeUsuarioLogado,
     { data: resumoKpiAtualRaw },
     { data: resumoKpiAnteriorRaw },
-    { data: idsEmpresasGrupo },
   ] = await Promise.all([
     supabase.from("empresas").select("id", { count: "exact", head: true }),
     supabase.from("empresas").select("id", { count: "exact", head: true }).eq("status", "ativo"),
@@ -400,6 +440,7 @@ export default async function DashboardPage({
       p_empresa_id: empresaSelecionada,
       p_data_inicio: paraDataISO(inicioMesAtual),
       p_data_fim: paraDataISO(agora),
+      p_escopo: escopo,
     }),
     // Mesmo indicador do mês atual, só que do mês anterior inteiro — usado
     // só pra calcular a comparação percentual mostrada nos cards do topo.
@@ -407,10 +448,12 @@ export default async function DashboardPage({
       p_empresa_id: empresaSelecionada,
       p_data_inicio: paraDataISO(inicioMesAnterior),
       p_data_fim: paraDataISO(fimMesAnterior),
+      p_escopo: escopo,
     }),
     rpcCacheado(supabase, usuarioId, "dashboard_evolucao_mensal", {
       p_empresa_id: empresaSelecionada,
       p_data_inicio: paraDataISO(seisMesesAtras),
+      p_escopo: escopo,
     }),
     // Sempre em nível de rede (compara clientes entre si), independente do
     // cliente selecionado no seletor do topo — por isso não recebe
@@ -432,7 +475,7 @@ export default async function DashboardPage({
     // clientes com mais de 1000 veículos tinham a contagem "Veículos
     // ativos"/"de X" subestimada aqui no Dashboard.
     empresaSelecionada
-      ? buscarTodosVeiculosDaEmpresa(supabase, empresaSelecionada)
+      ? buscarTodosVeiculosDaEmpresa(supabase, empresaSelecionada, escopo)
       : Promise.resolve({ data: null }),
     resumoAjustesPromise,
     // Primeiro nome do usuário logado, pra saudação no topo da página —
@@ -455,7 +498,7 @@ export default async function DashboardPage({
           p_empresa_id: empresaSelecionada,
           p_inicio: dataInicioInd,
           p_fim: dataFimInd,
-          p_escopo: escopoPedido,
+          p_escopo: escopo,
         })
       : Promise.resolve({ data: null }),
     empresaSelecionada
@@ -463,19 +506,11 @@ export default async function DashboardPage({
           p_empresa_id: empresaSelecionada,
           p_inicio: periodoMesAnterior(indAno, indMes).inicio,
           p_fim: periodoMesAnterior(indAno, indMes).fim,
-          p_escopo: escopoPedido,
+          p_escopo: escopo,
         })
-      : Promise.resolve({ data: null }),
-    // Quantas empresas do grupo econômico o usuário enxerga a partir da
-    // empresa selecionada — só mostramos o seletor de escopo se for > 1.
-    empresaSelecionada
-      ? rpcCacheado(supabase, usuarioId, "kpi_escopo", { p_empresa_id: empresaSelecionada, p_escopo: "grupo" })
       : Promise.resolve({ data: null }),
   ]);
 
-  const qtdEmpresasGrupo = idsEmpresasGrupo?.length ?? 0;
-  const podeConsolidarGrupo = qtdEmpresasGrupo > 1;
-  const escopo = podeConsolidarGrupo ? escopoPedido : "empresa";
   const resumoKpiAtual = lerResumoKpi(resumoKpiAtualRaw);
   const resumoKpiAnterior = lerResumoKpi(resumoKpiAnteriorRaw);
 
@@ -755,13 +790,12 @@ export default async function DashboardPage({
           </form>
         </div>
         {escopo === "grupo" && (
-          // Etapa 1 KPIs — transparência enquanto a migração é feita painel a
-          // painel: deixa claro o que já soma o grupo e o que ainda não.
+          // Etapa 1 KPIs (fase 2) — todos os painéis da frota já somam o grupo.
+          // Ficam de fora, de propósito: "Primeiros passos" (configuração da
+          // empresa selecionada) e "Top 5 clientes" (sempre nível de rede).
           <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:bg-sky-950 dark:text-sky-200">
-            Visão do grupo consolidado ({qtdEmpresasGrupo} empresas): os cards de litros, valor e custo médio
-            por litro somam o grupo. Os demais painéis ainda mostram só{" "}
-            <span className="font-medium">{nomeEmpresaSelecionada ?? "a empresa selecionada"}</span> e serão
-            migrados para a visão consolidada nas próximas entregas.
+            Visão do grupo consolidado: os indicadores abaixo somam as {qtdEmpresasGrupo} empresas do grupo
+            de <span className="font-medium">{nomeEmpresaSelecionada ?? "a empresa selecionada"}</span>.
           </p>
         )}
       </div>

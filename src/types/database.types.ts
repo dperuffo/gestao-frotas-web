@@ -6557,7 +6557,7 @@ export interface Database {
       // maiúsculo) -- comparar cnpj_frota direto com empresas.cnpj falha
       // porque nem sempre os dois lados vêm formatados igual.
       veiculos_da_empresa: {
-        Args: { p_empresa_id: string };
+        Args: { p_empresa_id: string; p_escopo?: "empresa" | "grupo"; };
         Returns: Database["public"]["Tables"]["cadastro_veiculos"]["Row"][];
       };
       // Fase Pente-Fino-Performance (10/09/2026) — paginação/agregação no
@@ -7204,7 +7204,7 @@ export interface Database {
         }[];
       };
       indicadores_centro_custo: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: {
           centro_custo_id: string;
           centro_custo_nome: string;
@@ -7544,7 +7544,7 @@ export interface Database {
       // RedeFrota, TicketLog, Veloe...), pro painel "Consolidado por meio de
       // pagamento" em /financeiro.
       dashboard_evolucao_mensal: {
-        Args: { p_empresa_id?: string | null; p_data_inicio?: string | null };
+        Args: { p_empresa_id?: string | null; p_data_inicio?: string | null; p_escopo?: "empresa" | "grupo"; };
         Returns: {
           mes: string;
           litros: number;
@@ -7559,7 +7559,7 @@ export interface Database {
         }[];
       };
       indicadores_financeiros_por_provedor: {
-        Args: { p_empresa_id?: string | null; p_data_inicio?: string | null; p_data_fim?: string | null };
+        Args: { p_empresa_id?: string | null; p_data_inicio?: string | null; p_data_fim?: string | null; p_escopo?: "empresa" | "grupo"; };
         Returns: {
           provedor: string;
           custo_combustivel: number;
@@ -7677,6 +7677,7 @@ export interface Database {
           p_ordenar?: string | null;
           p_limit?: number | null;
           p_offset?: number | null;
+          p_escopo?: "empresa" | "grupo";
         };
         Returns: {
           placa: string;
@@ -8141,7 +8142,7 @@ export interface Database {
         }[];
       };
       indicador_variacao_precos: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: {
           item_nome: string;
           qtd_abastecimentos: number;
@@ -8160,15 +8161,15 @@ export interface Database {
         }[];
       };
       indicador_consumo_diario: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_combustivel?: string | null };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_combustivel?: string | null; p_escopo?: "empresa" | "grupo"; };
         Returns: { dia: string; litros: number; valor: number }[];
       };
       indicador_padrao_dia_semana: {
-        Args: { p_empresa_id: string; p_dias_lookback?: number | null; p_combustivel?: string | null };
+        Args: { p_empresa_id: string; p_dias_lookback?: number | null; p_combustivel?: string | null; p_escopo?: "empresa" | "grupo"; };
         Returns: { dia_semana: number; media_litros: number }[];
       };
       indicador_volume_postos: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_combustivel?: string | null };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_combustivel?: string | null; p_escopo?: "empresa" | "grupo"; };
         Returns: { posto_cnpj: string; posto_nome: string | null; dia: string; litros: number }[];
       };
       indicador_ranking_veiculos: {
@@ -8178,6 +8179,7 @@ export interface Database {
           p_data_fim: string;
           p_limit?: number | null;
           p_offset?: number | null;
+          p_escopo?: "empresa" | "grupo";
         };
         Returns: {
           placa: string;
@@ -8196,6 +8198,7 @@ export interface Database {
           p_data_fim: string;
           p_limit?: number | null;
           p_offset?: number | null;
+          p_escopo?: "empresa" | "grupo";
         };
         Returns: {
           motorista_nome: string;
@@ -8206,7 +8209,7 @@ export interface Database {
         }[];
       };
       indicador_eficiencia_veiculos: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: {
           placa: string;
           marca: string | null;
@@ -8226,7 +8229,7 @@ export interface Database {
       // Compõe indicador_eficiencia_veiculos + tco_frota_resumo +
       // manutencao_preditiva_resumo (ver comentário na migração).
       cliente_nao_autorizadas_motivo: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: { motivo: string; tipo: string; qtd: number; qtd_veiculos: number; qtd_postos: number; total_periodo: number }[];
       };
       // Etapa 1 KPIs (30/11/2026) — camada única de indicadores. Todas passam por
@@ -8262,39 +8265,39 @@ export interface Database {
         Returns: Json;
       };
       cliente_frota_ativa: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: Json;
       };
       cliente_qualidade_hodometro: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: Json;
       };
       cliente_desvios_abastecimento: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: Json;
       };
       cliente_rankings_extremos: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: Json;
       };
       cliente_gasto_projecao: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: Json;
       };
       cliente_nf_pendente: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: Json;
       };
       cliente_negociado_vs_nao: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: Json;
       };
       cliente_mix_combustiveis: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: { categoria: string; produto: string; litros: number; valor: number; qtd_abastecimentos: number; qtd_veiculos: number }[];
       };
       cliente_saving_anp: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: {
           mes: string;
           categoria: string;
@@ -8309,7 +8312,7 @@ export interface Database {
         }[];
       };
       indicador_rendimento_corrigido: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: {
           placa: string;
           marca: string | null;
@@ -8329,7 +8332,7 @@ export interface Database {
         }[];
       };
       desempenho_veiculos_grupo: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: {
           marca: string;
           modelo: string;
