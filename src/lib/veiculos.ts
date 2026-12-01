@@ -82,14 +82,17 @@ export async function buscarDistribuicaoVeiculos(
 
 export async function buscarTodosVeiculosDaEmpresa(
   supabase: Supabase,
-  empresaId: string
+  empresaId: string,
+  // Etapa 1 KPIs (30/11/2026) — "grupo" traz a frota de todas as empresas do
+  // grupo econômico que o usuário pode ver (padrão: só a empresa).
+  escopo: "empresa" | "grupo" = "empresa"
 ): Promise<{ data: VeiculoRow[]; error: string | null }> {
   const todos: VeiculoRow[] = [];
   let offset = 0;
 
   for (;;) {
     const { data, error } = await supabase
-      .rpc("veiculos_da_empresa", { p_empresa_id: empresaId })
+      .rpc("veiculos_da_empresa", { p_empresa_id: empresaId, p_escopo: escopo })
       .range(offset, offset + TAMANHO_LOTE - 1);
 
     if (error) return { data: todos, error: error.message };
