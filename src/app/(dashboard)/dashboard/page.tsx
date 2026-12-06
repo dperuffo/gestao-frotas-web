@@ -71,7 +71,7 @@ const NOMES_MES = [
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
 ];
 
-type SearchParams = { empresa?: string; mesAno?: string; combustivel?: string; escopo?: string };
+type SearchParams = { empresa?: string; mesAno?: string; combustivel?: string; escopo?: string; dataBase?: string };
 
 export default async function DashboardPage({
   searchParams,
@@ -83,7 +83,13 @@ export default async function DashboardPage({
     mesAno: mesAnoParam,
     combustivel: combustivelParam,
     escopo: escopoParam,
+    dataBase: dataBaseParam,
   } = await searchParams;
+  // Etapa 2C (06/12/2026) — "Data base" dos cards de litros/valor/custo médio:
+  // data do abastecimento (padrão) ou data de faturamento (vencimento da fatura
+  // do posto). Só o kpi_resumo aceita essa troca hoje; os demais painéis
+  // continuam pela data do abastecimento (aviso na tela).
+  const tipoData: "operacao" | "faturamento" = dataBaseParam === "faturamento" ? "faturamento" : "operacao";
   // Etapa 1 KPIs (30/11/2026) — seletor "Só esta empresa / Grupo consolidado".
   // Padrão = empresa. Mesmo que alguém force ?escopo=grupo na URL, o banco
   // (kpi_escopo) só soma as empresas do grupo que o usuário pode ver.
@@ -499,6 +505,7 @@ export default async function DashboardPage({
           p_inicio: dataInicioInd,
           p_fim: dataFimInd,
           p_escopo: escopo,
+          p_tipo_data: tipoData,
         })
       : Promise.resolve({ data: null }),
     empresaSelecionada
@@ -507,6 +514,7 @@ export default async function DashboardPage({
           p_inicio: periodoMesAnterior(indAno, indMes).inicio,
           p_fim: periodoMesAnterior(indAno, indMes).fim,
           p_escopo: escopo,
+          p_tipo_data: tipoData,
         })
       : Promise.resolve({ data: null }),
   ]);
@@ -784,11 +792,24 @@ export default async function DashboardPage({
                 ))}
               </select>
             </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Data base</label>
+              <select name="dataBase" defaultValue={tipoData === "faturamento" ? "faturamento" : "transacao"} className="input text-sm">
+                <option value="transacao">Data do abastecimento</option>
+                <option value="faturamento">Data de faturamento</option>
+              </select>
+            </div>
             <button type="submit" className="btn-secondary text-sm">
               Aplicar
             </button>
           </form>
         </div>
+        {tipoData === "faturamento" && (
+          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            Data de faturamento: os cards de litros, valor e custo médio por litro contam pelo vencimento do boleto (o da fatura real, quando
+            existe, ou o estimado pelo ciclo de faturamento e prazo do cliente). Os demais painéis seguem pela data do abastecimento.
+          </p>
+        )}
         {escopo === "grupo" && (
           // Etapa 1 KPIs (fase 2) — todos os painéis da frota já somam o grupo.
           // Ficam de fora, de propósito: "Primeiros passos" (configuração da

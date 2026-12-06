@@ -175,6 +175,10 @@ const menuVisaoGeral: ItemMenuLateral[] = [
   // realizadas") — "Assistente FNI proativo" do roadmap. Gerado 1x/dia por
   // cron (ver src/lib/insightsIA.ts) — esta tela só exibe.
   { href: "/insights-ia", label: "Insights de IA", icon: Brain },
+  // Etapa 2C (06/12/2026) — termômetro de rebate e Saving na veia. Só gestor
+  // da frota e admin (mesma regra de pode_ver_rebate no banco); o filtro por
+  // perfil fica em itensVisaoGeral, logo abaixo.
+  { href: "/rebate", label: "Rebate e Saving", icon: Target },
 ];
 
 const menuCadastros: ItemMenuLateral[] = [
@@ -896,7 +900,8 @@ export default async function DashboardLayout({
   // tempo e ninguém tinha limpado a condicional).
   const { "/avaliacoes": _avaliacoes, "/documentos-empresas": _documentos, ...badgesMenu } = badgesContagem;
 
-  const itensVisaoGeral = menuVisaoGeral.filter(podeAcessarItem);
+  const podeVerRebate = ehAdmin || perfilUsuario?.perfil === "gestor_frota";
+  const itensVisaoGeral = menuVisaoGeral.filter(podeAcessarItem).filter((item) => item.href !== "/rebate" || podeVerRebate);
 
   // Fase 27.50 — perfil "posto" é uma trilha própria (Revenda), separada da
   // hierarquia de Frota (mesmo espírito da Fase 27.39 em /permissoes): vê um

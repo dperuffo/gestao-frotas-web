@@ -101,6 +101,75 @@ export function formatarLitros(valor: number | null | undefined): string {
   return `${valor.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} L`;
 }
 
+// ---------- Saving na veia (Etapa 2C) ----------
+// Linha devolvida por cliente_saving_veia (uma por mês e produto).
+export type LinhaSavingVeia = {
+  mes: string;
+  categoria: string;
+  litros: number;
+  litros_com_bomba: number;
+  valor_pago_com_bomba: number;
+  valor_bomba: number;
+  qtd_abastecimentos: number;
+  qtd_bomba_real: number;
+  qtd_bomba_estimada: number;
+};
+
+export type TotalSaving = {
+  chave: string;
+  litros: number;
+  litrosComBomba: number;
+  valorPago: number;
+  valorBomba: number;
+  saving: number;
+  savingPorLitro: number | null; // R$ economizados por litro, só nos litros com bomba conhecida
+  pctSaving: number | null; // saving / valor de bomba
+  qtdAbastecimentos: number;
+  qtdBombaReal: number;
+  qtdBombaEstimada: number;
+};
+
+function n(v: unknown): number {
+  const x = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(x) ? x : 0;
+}
+
+// Soma as linhas por uma chave (mês, produto ou tudo). O saving só considera
+// os litros que têm preço de bomba (real ou estimado); os demais entram em
+// "litros" mas não distorcem a comparação.
+export function agruparSaving(linhas: LinhaSavingVeia[], chaveDe: (l: LinhaSavingVeia) => string): TotalSaving[] {
+  const mapa = new Map<string, TotalSaving>();
+  for (const l of linhas) {
+    const chave = chaveDe(l);
+    const t =
+      mapa.get(chave) ??
+      { chave, litros: 0, litrosComBomba: 0, valorPago: 0, valorBomba: 0, saving: 0, savingPorLitro: null, pctSaving: null, qtdAbastecimentos: 0, qtdBombaReal: 0, qtdBombaEstimada: 0 };
+    t.litros += n(l.litros);
+    t.litrosComBomba += n(l.litros_com_bomba);
+    t.valorPago += n(l.valor_pago_com_bomba);
+    t.valorBomba += n(l.valor_bomba);
+    t.qtdAbastecimentos += n(l.qtd_abastecimentos);
+    t.qtdBombaReal += n(l.qtd_bomba_real);
+    t.qtdBombaEstimada += n(l.qtd_bomba_estimada);
+    mapa.set(chave, t);
+  }
+  for (const t of mapa.values()) {
+    t.saving = t.valorBomba - t.valorPago;
+    t.savingPorLitro = t.litrosComBomba > 0 ? t.saving / t.litrosComBomba : null;
+    t.pctSaving = t.valorBomba > 0 ? (t.saving / t.valorBomba) * 100 : null;
+  }
+  return Array.from(mapa.values());
+}
+
+// Rótulo e cor do termômetro: verde quando a projeção bate a meta.
+export function situacaoTermometro(pctMeta: number | null, projecao: number | null, meta: number | null): { rotulo: string; tom: "ok" | "atencao" | "risco" | "neutro" } {
+  if (meta === null || meta <= 0 || pctMeta === null) return { rotulo: "Sem meta cadastrada", tom: "neutro" };
+  if (pctMeta >= 100) return { rotulo: "Meta batida", tom: "ok" };
+  if (projecao !== null && projecao >= meta) return { rotulo: "No ritmo para bater", tom: "ok" };
+  if (projecao !== null && projecao >= meta * 0.9) return { rotulo: "Perto: acelere um pouco", tom: "atencao" };
+  return { rotulo: "Abaixo do ritmo", tom: "risco" };
+}
+
 // Descrição curta da regra, para listas e respostas da API.
 export function resumoRegra(c: { tipo: string; percentual: number | null; valor_por_litro: number | null }): string {
   if (c.tipo === "percentual") return `${(c.percentual ?? 0).toLocaleString("pt-BR")}% do valor`;
