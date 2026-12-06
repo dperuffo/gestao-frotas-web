@@ -6905,6 +6905,11 @@ export interface Database {
       // usando a mesma normalização de empresa_id_do_cnpj (só alfanuméricos,
       // maiúsculo) -- comparar cnpj_frota direto com empresas.cnpj falha
       // porque nem sempre os dois lados vêm formatados igual.
+      // Etapa 1 — frota do escopo (empresa ou grupo), uma linha por placa.
+      kpi_veiculos_escopo: {
+        Args: { p_empresa_id: string; p_escopo?: "empresa" | "grupo"; };
+        Returns: Database["public"]["Tables"]["cadastro_veiculos"]["Row"][];
+      }
       veiculos_da_empresa: {
         Args: { p_empresa_id: string; p_escopo?: "empresa" | "grupo"; };
         Returns: Database["public"]["Tables"]["cadastro_veiculos"]["Row"][];

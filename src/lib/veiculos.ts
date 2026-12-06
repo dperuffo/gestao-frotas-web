@@ -92,7 +92,10 @@ export async function buscarTodosVeiculosDaEmpresa(
 
   for (;;) {
     const { data, error } = await supabase
-      .rpc("veiculos_da_empresa", { p_empresa_id: empresaId, p_escopo: escopo })
+      // No modo grupo, kpi_veiculos_escopo traz UMA linha por placa: a mesma
+      // placa cadastrada em duas empresas do grupo não conta duas vezes (vale o
+      // cadastro da empresa selecionada). No modo empresa nada muda.
+      .rpc(escopo === "grupo" ? "kpi_veiculos_escopo" : "veiculos_da_empresa", { p_empresa_id: empresaId, p_escopo: escopo })
       .range(offset, offset + TAMANHO_LOTE - 1);
 
     if (error) return { data: todos, error: error.message };
