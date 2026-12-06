@@ -5783,6 +5783,23 @@ export interface Database {
           volume: number
         }[]
       }
+      cliente_saving_postos_sem_preco: {
+        Args: {
+          p_base_data?: string
+          p_data_fim: string
+          p_data_inicio: string
+          p_empresa_id: string
+          p_escopo?: string
+          p_limite?: number
+        }
+        Returns: {
+          litros: number
+          posto_cnpj: string
+          posto_nome: string
+          qtd_abastecimentos: number
+          tem_preco_em_outra_data: boolean
+        }[]
+      }
       cliente_saving_veia: {
         Args: {
           p_base_data?: string

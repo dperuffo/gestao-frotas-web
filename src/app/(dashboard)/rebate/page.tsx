@@ -118,6 +118,22 @@ export default async function RebateClientePage({ searchParams }: { searchParams
   // cliente até a data do abastecimento. Sem preço, o litro fica fora do saving.
   const pctCobertura = totalSaving && totalSaving.litros > 0 ? (totalSaving.litrosComBomba / totalSaving.litros) * 100 : 0;
 
+  // Quando falta preço para uma parte relevante dos litros, busca QUAIS postos
+  // ficaram de fora, para o aviso ser acionável (e não um "atualize a planilha" genérico).
+  const postosSemPreco =
+    empresaSelecionada && totalSaving && pctCobertura < 90
+      ? ((
+          await rpcCacheado(supabase, usuarioId, "cliente_saving_postos_sem_preco", {
+            p_empresa_id: empresaSelecionada,
+            p_data_inicio: inicioSaving,
+            p_data_fim: hoje,
+            p_escopo: escopo,
+            p_base_data: dataBase,
+            p_limite: 5,
+          })
+        ).data ?? [])
+      : [];
+
   return (
     <div className="space-y-6">
       <CabecalhoPagina
@@ -282,15 +298,29 @@ export default async function RebateClientePage({ searchParams }: { searchParams
                   </div>
                 </div>
 
-                {pctCobertura < 90 && (
-                  <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                    {(100 - pctCobertura).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% dos litros ficaram fora do saving porque o posto não tinha preço
-                    de bomba na sua planilha até a data do abastecimento. Para incluir esses litros, mantenha a planilha de preços dos postos atualizada em{" "}
-                    <Link href="/postos/importar-precos" className="font-medium underline">
-                      Postos › Importar preços
-                    </Link>
-                    .
-                  </p>
+                {pctCobertura < 90 && postosSemPreco.length > 0 && (
+                  <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                    <p>
+                      {(100 - pctCobertura).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% dos litros não entram no saving porque estes postos não têm
+                      preço de bomba na sua planilha de preços:
+                    </p>
+                    <ul className="mt-1 list-disc pl-5">
+                      {postosSemPreco.map((p) => (
+                        <li key={p.posto_cnpj || p.posto_nome}>
+                          <span className="font-medium">{p.posto_nome || "Posto sem nome"}</span>
+                          {p.posto_cnpj ? ` (CNPJ ${p.posto_cnpj})` : " (sem CNPJ no abastecimento)"} — {formatarLitros(p.litros)}
+                          {p.tem_preco_em_outra_data ? " · a planilha só tem preço deste posto em datas posteriores" : ""}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-1">
+                      Para incluí-los, adicione o preço de bomba desses postos na planilha em{" "}
+                      <Link href="/postos/importar-precos" className="font-medium underline">
+                        Postos › Importar preços
+                      </Link>
+                      . O histórico que você já carregou continua valendo para os demais postos, inclusive em meses anteriores.
+                    </p>
+                  </div>
                 )}
 
                 <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
