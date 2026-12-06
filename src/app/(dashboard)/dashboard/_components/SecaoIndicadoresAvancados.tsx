@@ -70,8 +70,10 @@ export async function SecaoIndicadoresAvancados({
   isMesFuturo,
   itensEficienciaVeiculos,
   empresaId,
+  escopo = "empresa",
 }: {
   empresaId?: string | null;
+  escopo?: "empresa" | "grupo";
   promessa: PromessaAvancados;
   paineisOcultos: string[];
   opcoesMes: { ano: number; mes: number; label: string }[];
@@ -494,7 +496,7 @@ export async function SecaoIndicadoresAvancados({
                   <p className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">
                     Por combustível (mês selecionado) —{" "}
                     <Link
-                      href={`/dashboard/preco-anp?${new URLSearchParams({ ...(empresaId ? { empresa: empresaId } : {}), mesAno: `${indAno}-${indMes}` }).toString()}`}
+                      href={`/dashboard/preco-anp?${new URLSearchParams({ ...(empresaId ? { empresa: empresaId } : {}), mesAno: `${indAno}-${indMes}`, ...(escopo === "grupo" ? { escopo: "grupo" } : {}) }).toString()}`}
                       className="font-semibold text-frota-700 hover:underline"
                     >
                       ver detalhe por posto, cidade e abastecimento →
@@ -514,7 +516,7 @@ export async function SecaoIndicadoresAvancados({
                         <tr key={c.cat}>
                           <td className="py-2 pr-3 text-slate-700 dark:text-slate-300">
                             <Link
-                              href={`/dashboard/preco-anp?${new URLSearchParams({ ...(empresaId ? { empresa: empresaId } : {}), mesAno: `${indAno}-${indMes}`, cat: c.cat }).toString()}`}
+                              href={`/dashboard/preco-anp?${new URLSearchParams({ ...(empresaId ? { empresa: empresaId } : {}), mesAno: `${indAno}-${indMes}`, ...(escopo === "grupo" ? { escopo: "grupo" } : {}), cat: c.cat }).toString()}`}
                               className="underline decoration-dotted underline-offset-2 hover:text-frota-700"
                             >
                               {NOME_CATEGORIA[c.cat] ?? c.cat}

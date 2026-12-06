@@ -8615,7 +8615,7 @@ export interface Database {
         Returns: { chave: string; rotulo: string; qtd: number; valor: number; litros: number; principal_motivo: string }[];
       };
       cliente_preco_anp_detalhe: {
-        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string };
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: string };
         Returns: Json;
       };
       cliente_frota_ativa: {

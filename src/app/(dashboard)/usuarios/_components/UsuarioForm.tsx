@@ -12,10 +12,13 @@ export function UsuarioForm({
   usuario,
   empresas,
   empresaAtualId,
+  escopoAtual,
 }: {
   usuario?: Usuario;
   empresas: EmpresaOpcao[];
   empresaAtualId?: string;
+  // Etapa 1 (pendência): usuarios_empresas.escopo — "grupo" (padrão) ou "empresa" (só a filial).
+  escopoAtual?: string | null;
 }) {
   const [erro, setErro] = useState<string | undefined>();
   const [isPending, startTransition] = useTransition();
@@ -91,6 +94,17 @@ export function UsuarioForm({
               ))}
             </select>
           </Campo>
+          {(!usuario || empresaAtualId) && (
+            <Campo label="Visão dos indicadores">
+              <select name="escopo" defaultValue={escopoAtual === "empresa" ? "empresa" : "grupo"} className="input">
+                <option value="grupo">Pode ver o grupo consolidado</option>
+                <option value="empresa">Só a própria empresa (filial)</option>
+              </select>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Vale para os painéis com o seletor Visão (Dashboard, Rebate e Saving). &quot;Só a própria empresa&quot; impede ver as outras empresas do grupo.
+              </p>
+            </Campo>
+          )}
           {!usuario && (
             <Campo label="Cliente" required>
               <select name="empresa_id" required defaultValue="" className="input">

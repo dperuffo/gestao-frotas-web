@@ -39,7 +39,7 @@ export default async function EditarUsuarioPage({
 
   const { data: vinculo } = await supabase
     .from("usuarios_empresas")
-    .select("empresa_id")
+    .select("empresa_id, escopo")
     .eq("user_email", email)
     .limit(1)
     .maybeSingle();
@@ -48,7 +48,7 @@ export default async function EditarUsuarioPage({
     <div>
       <BotaoVoltar href="/usuarios" />
       <CabecalhoPagina titulo={`Editar Usuário — ${usuario.nome}`} />
-      <UsuarioForm usuario={usuario} empresas={[]} empresaAtualId={vinculo?.empresa_id} />
+      <UsuarioForm usuario={usuario} empresas={[]} empresaAtualId={vinculo?.empresa_id} escopoAtual={vinculo?.escopo} />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CabecalhoPagina } from "@/components/CabecalhoPagina";
 import { createClient } from "@/lib/supabase/server";
 import { resolverEmpresaAtual } from "@/lib/empresaAtual";
+import { lerEscopo } from "@/lib/kpis";
 import {
   agruparPorMunicipio,
   agruparPorPosto,
@@ -89,9 +90,13 @@ function TabelaAgregada({ titulo, linhas, rotuloPrimeira, limite }: { titulo: st
 export default async function PrecoAnpDetalhePage({
   searchParams,
 }: {
-  searchParams: Promise<{ empresa?: string; mesAno?: string; cat?: string }>;
+  searchParams: Promise<{ empresa?: string; mesAno?: string; cat?: string; escopo?: string }>;
 }) {
-  const { empresa: empresaParam, mesAno, cat } = await searchParams;
+  const { empresa: empresaParam, mesAno, cat, escopo: escopoParam } = await searchParams;
+  // Etapa 1 (pendência): visão empresa ou grupo, a mesma do Dashboard. O banco
+  // (kpi_escopo_ids) só soma as empresas do grupo que o usuário pode ver.
+  const escopo = lerEscopo(escopoParam);
+  const paramEscopo: Record<string, string> = escopo === "grupo" ? { escopo: "grupo" } : {};
   const supabase = await createClient();
   const { empresaSelecionada, nomeEmpresaSelecionada } = await resolverEmpresaAtual(supabase, empresaParam);
 
@@ -105,7 +110,7 @@ export default async function PrecoAnpDetalhePage({
   const fim = paraDataISO(new Date(Date.UTC(ano, mes - 1, mesAtual ? agora.getDate() : ultimoDia)));
   const rotuloMes = new Date(ano, mes - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 
-  const linkVoltar = `/dashboard?${new URLSearchParams({ ...(empresaSelecionada ? { empresa: empresaSelecionada } : {}), mesAno: `${ano}-${mes}` }).toString()}`;
+  const linkVoltar = `/dashboard?${new URLSearchParams({ ...(empresaSelecionada ? { empresa: empresaSelecionada } : {}), mesAno: `${ano}-${mes}`, ...paramEscopo }).toString()}`;
 
   let todos: RegistroAnp[] = [];
   if (empresaSelecionada) {
@@ -113,6 +118,7 @@ export default async function PrecoAnpDetalhePage({
       p_empresa_id: empresaSelecionada,
       p_data_inicio: inicio,
       p_data_fim: fim,
+      p_escopo: escopo,
     });
     todos = (data as unknown as RegistroAnp[] | null) ?? [];
   }
@@ -128,13 +134,13 @@ export default async function PrecoAnpDetalhePage({
   const economiaPotencial = sugestoes.reduce((s, x) => s + x.economia, 0);
 
   const hrefCat = (c?: string) =>
-    `/dashboard/preco-anp?${new URLSearchParams({ ...(empresaSelecionada ? { empresa: empresaSelecionada } : {}), mesAno: `${ano}-${mes}`, ...(c ? { cat: c } : {}) }).toString()}`;
+    `/dashboard/preco-anp?${new URLSearchParams({ ...(empresaSelecionada ? { empresa: empresaSelecionada } : {}), mesAno: `${ano}-${mes}`, ...paramEscopo, ...(c ? { cat: c } : {}) }).toString()}`;
 
   return (
     <div className="space-y-4">
       <CabecalhoPagina
         titulo="Preço pago vs. referência ANP — detalhe"
-        descricao={`${nomeEmpresaSelecionada ?? ""} — ${rotuloMes}${cat ? ` — ${NOME_CATEGORIA[cat] ?? cat}` : ""}`}
+        descricao={`${nomeEmpresaSelecionada ?? ""}${escopo === "grupo" ? " (grupo consolidado)" : ""} — ${rotuloMes}${cat ? ` — ${NOME_CATEGORIA[cat] ?? cat}` : ""}`}
         acoes={
           <Link href={linkVoltar} className="rounded-lg bg-white/15 px-3 py-1.5 text-sm text-white hover:bg-white/25">
             ← Voltar ao Dashboard

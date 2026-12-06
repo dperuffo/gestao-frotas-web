@@ -1133,6 +1133,7 @@ export default async function DashboardPage({
                 isMesFuturo={isMesFuturo}
                 itensEficienciaVeiculos={itensEficienciaVeiculos}
                 empresaId={empresaSelecionada}
+                escopo={escopo}
               />
             </Suspense>
           </div>

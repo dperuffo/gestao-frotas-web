@@ -51,6 +51,7 @@ export async function criarUsuario(_prev: UsuarioFormState, formData: FormData):
   const perfil = String(formData.get("perfil") ?? "");
   const segmento = String(formData.get("segmento") ?? "") || null;
   const empresaId = String(formData.get("empresa_id") ?? "");
+  const escopo = formData.get("escopo") === "empresa" ? "empresa" : "grupo";
 
   if (!email || !nome || !perfil || !empresaId) {
     return { erro: "E-mail, nome, perfil e cliente são obrigatórios." };
@@ -83,7 +84,7 @@ export async function criarUsuario(_prev: UsuarioFormState, formData: FormData):
   // 3) Vínculo com a empresa selecionada.
   const { error: vinculoError } = await admin
     .from("usuarios_empresas")
-    .upsert({ user_email: email, empresa_id: empresaId, role: perfil, ativo: true });
+    .upsert({ user_email: email, empresa_id: empresaId, role: perfil, ativo: true, escopo });
   invalidarCacheUsuarios();
   if (vinculoError) {
     return { erro: `Perfil salvo, mas houve erro ao vincular ao cliente: ${vinculoError.message}` };
@@ -120,6 +121,18 @@ export async function atualizarUsuario(
   invalidarCacheUsuarios();
 
   if (error) return { erro: `Não foi possível salvar: ${error.message}` };
+
+  // Etapa 1 (pendência): visão dos indicadores em todos os vínculos do usuário.
+  // Só aplica quando o campo veio no formulário (usuário com vínculo).
+  const escopoForm = formData.get("escopo");
+  if (escopoForm === "empresa" || escopoForm === "grupo") {
+    const { error: erroEscopo } = await supabase
+      .from("usuarios_empresas")
+      .update({ escopo: escopoForm })
+      .eq("user_email", email);
+    invalidarCacheUsuarios();
+    if (erroEscopo) return { erro: `Perfil salvo, mas a visão dos indicadores não foi atualizada: ${erroEscopo.message}` };
+  }
 
   revalidatePath("/usuarios");
   revalidatePath(`/usuarios/${encodeURIComponent(email)}`);
