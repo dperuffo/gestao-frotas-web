@@ -12,6 +12,8 @@ import {
 } from "@/lib/cadastroAssistente";
 import { conferirPermissaoCadastro, prepararCadastro } from "@/lib/cadastroAssistenteServidor";
 import { SYSTEM_PROMPT_POSTO, contextoPostoSelecionado, type VisaoAssistente } from "@/lib/assistentePosto";
+import { FERRAMENTA_INDICADORES, PROMPT_INDICADORES, executarIndicadores } from "@/lib/assistenteIndicadores";
+import { hojeBrasilIso } from "@/lib/utils";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -648,10 +650,13 @@ function promptDoSistema(contexto?: ContextoAssistente): string {
       (contexto.empresaId ? SYSTEM_PROMPT_POSTO + contextoPostoSelecionado(contexto.empresaNome, contexto.empresaId, contexto.empresaCnpj) : SYSTEM_PROMPT_POSTO)
     );
   }
+  // Etapa 2D: indicadores oficiais (mesmas funções do Dashboard) + data de hoje,
+  // para o modelo montar "este mês"/"mês passado" sem adivinhar.
+  const base = `${SYSTEM_PROMPT}\n\n${PROMPT_INDICADORES}\n\nHoje é ${hojeBrasilIso()} (horário de Brasília).`;
   return (
     (contexto?.empresaId
-      ? `${SYSTEM_PROMPT}\n\n## Cliente selecionado pelo usuário\nO usuário está trabalhando com a empresa "${contexto.empresaNome ?? ""}" (empresa_id = '${contexto.empresaId}'). Nas consultas de dados, FILTRE por esse empresa_id (nas tabelas que têm a coluna; em cadastro_veiculos use public.empresa_id_do_cnpj(cnpj_frota) = '${contexto.empresaId}') e diga na resposta que os números são dessa empresa.`
-      : SYSTEM_PROMPT) +
+      ? `${base}\n\n## Cliente selecionado pelo usuário\nO usuário está trabalhando com a empresa "${contexto.empresaNome ?? ""}" (empresa_id = '${contexto.empresaId}'). Nas consultas de dados, FILTRE por esse empresa_id (nas tabelas que têm a coluna; em cadastro_veiculos use public.empresa_id_do_cnpj(cnpj_frota) = '${contexto.empresaId}') e diga na resposta que os números são dessa empresa.`
+      : base) +
     (contexto?.semAcoes
       ? "\n\n## Canal somente leitura\nNeste canal você NÃO grava dados: não há ferramenta para cadastrar, alterar ou inativar veículo/motorista nem criar regras. Se o usuário pedir isso, diga em 1 frase que ele deve fazer pelo painel web (Veículos, Motoristas ou Parâmetros de uso) ou pelo Assistente do painel web."
       : "")
@@ -662,8 +667,8 @@ function ferramentasDaVisao(contexto?: ContextoAssistente): Anthropic.Tool[] {
   // Posto: só leitura, gráficos e ajuda (sem rota nem ferramentas de cadastro/regra de frota).
   if (contexto?.visao === "posto") return [FERRAMENTA_SQL, FERRAMENTA_AJUDA, FERRAMENTA_GRAFICO];
   return contexto?.semAcoes
-    ? [FERRAMENTA_SQL, FERRAMENTA_AJUDA, FERRAMENTA_GRAFICO, FERRAMENTA_ROTA]
-    : [FERRAMENTA_SQL, FERRAMENTA_AJUDA, FERRAMENTA_GRAFICO, FERRAMENTA_ROTA, FERRAMENTA_PROPOR_REGRA_CONSUMO, FERRAMENTA_PROPOR_CADASTRO];
+    ? [FERRAMENTA_INDICADORES, FERRAMENTA_SQL, FERRAMENTA_AJUDA, FERRAMENTA_GRAFICO, FERRAMENTA_ROTA]
+    : [FERRAMENTA_INDICADORES, FERRAMENTA_SQL, FERRAMENTA_AJUDA, FERRAMENTA_GRAFICO, FERRAMENTA_ROTA, FERRAMENTA_PROPOR_REGRA_CONSUMO, FERRAMENTA_PROPOR_CADASTRO];
 }
 
 export async function perguntarAssistente(
@@ -752,6 +757,21 @@ export async function perguntarAssistente(
             type: "tool_result",
             tool_use_id: bloco.id,
             content: "Exibido ao usuário. Agora escreva só a conclusão em 1 a 3 frases.",
+          });
+        }
+        continue;
+      }
+      if (bloco.name === "consultar_indicadores") {
+        try {
+          const r = await executarIndicadores(bloco.input, supabase, contexto?.empresaId, hojeBrasilIso());
+          consultas.push({ sql: `indicadores: ${JSON.stringify(bloco.input)}`, linhas: r.erro ? 0 : 1, erro: r.erro ? r.conteudo : undefined });
+          resultadosFerramenta.push({ type: "tool_result", tool_use_id: bloco.id, content: r.conteudo, is_error: r.erro });
+        } catch (err) {
+          resultadosFerramenta.push({
+            type: "tool_result",
+            tool_use_id: bloco.id,
+            content: `Erro ao calcular o indicador: ${err instanceof Error ? err.message : "falha desconhecida"}`,
+            is_error: true,
           });
         }
         continue;
