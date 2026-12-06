@@ -122,6 +122,11 @@ export const ESCOPO_FATURAS_MEIO_PAGAMENTO_WRITE = "faturas_meio_pagamento:write
 // rastreamento configurar.
 export const ESCOPO_GPS_WRITE = "gps:write";
 
+// Etapa 2B (06/12/2026) — leitura do rebate (contratos, termômetro,
+// apurações) e do Saving na veia pelo sistema do cliente. Só leitura: quem
+// cadastra rebate e preço real de bomba é o time FNI.
+export const ESCOPO_REBATE_READ = "rebate:read";
+
 // Catálogo central dos escopos disponíveis — usado tanto pela UI de geração
 // de chave (/integracoes, pra montar os checkboxes) quanto pela documentação
 // da API. Adicionar um escopo novo aqui é o único lugar a mudar pra ele
@@ -297,5 +302,11 @@ export const CATALOGO_ESCOPOS: { escopo: string; categoria: string; label: strin
     label: "Posições de GPS (escrita)",
     descricao:
       "Enviar posições (placa, latitude/longitude, velocidade) de qualquer sistema de rastreamento — alimenta o mapa ao vivo da Torre de Controle.",
+  },
+  {
+    escopo: ESCOPO_REBATE_READ,
+    categoria: "Rebate",
+    label: "Rebate e Saving na veia (leitura)",
+    descricao: "Consultar contratos de rebate, termômetro de metas, apurações por ciclo e o saving de bomba x preço pago.",
   },
 ];

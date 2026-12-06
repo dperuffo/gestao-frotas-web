@@ -24,6 +24,262 @@ export interface Database {
   };
   public: {
     Tables: {
+      // Etapa 2A/2B (06/12/2026) — rebate por contrato, metas, apurações e preço bomba/líquido por abastecimento.
+      abastecimento_precos: {
+        Row: {
+          abastecimento_id: string
+          atualizado_em: string
+          desconto_origem: string | null
+          empresa_id: string
+          fonte: string
+          preco_bomba: number | null
+          preco_liquido: number | null
+          provedor: string
+        }
+        ComputedFields: never
+        Insert: {
+          abastecimento_id: string
+          atualizado_em?: string
+          desconto_origem?: string | null
+          empresa_id: string
+          fonte?: string
+          preco_bomba?: number | null
+          preco_liquido?: number | null
+          provedor: string
+        }
+        Update: {
+          abastecimento_id?: string
+          atualizado_em?: string
+          desconto_origem?: string | null
+          empresa_id?: string
+          fonte?: string
+          preco_bomba?: number | null
+          preco_liquido?: number | null
+          provedor?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "abastecimento_precos_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rebate_apuracoes: {
+        Row: {
+          atualizado_em: string
+          ciclo_fim: string
+          ciclo_inicio: string
+          contrato_id: string
+          criado_em: string
+          fatura_ref: string | null
+          id: string
+          origem: string
+          rebate_calculado: number
+          rebate_oficial: number | null
+          status: string
+          valor_base: number
+          volume: number
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          ciclo_fim: string
+          ciclo_inicio: string
+          contrato_id: string
+          criado_em?: string
+          fatura_ref?: string | null
+          id?: string
+          origem?: string
+          rebate_calculado?: number
+          rebate_oficial?: number | null
+          status?: string
+          valor_base?: number
+          volume?: number
+        }
+        Update: {
+          atualizado_em?: string
+          ciclo_fim?: string
+          ciclo_inicio?: string
+          contrato_id?: string
+          criado_em?: string
+          fatura_ref?: string | null
+          id?: string
+          origem?: string
+          rebate_calculado?: number
+          rebate_oficial?: number | null
+          status?: string
+          valor_base?: number
+          volume?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rebate_apuracoes_contrato_id_fkey"
+            columns: ["contrato_id"]
+            isOneToOne: false
+            referencedRelation: "rebate_contratos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rebate_contratos: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          base: string
+          ciclo_tipo: string
+          criado_em: string
+          criado_por: string | null
+          empresa_id: string
+          id: string
+          nome: string
+          observacoes: string | null
+          percentual: number | null
+          posto_cnpj: string | null
+          produtos: string[] | null
+          provedor: string | null
+          status: string
+          tipo: string
+          valor_por_litro: number | null
+          vigencia_fim: string | null
+          vigencia_inicio: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          base?: string
+          ciclo_tipo?: string
+          criado_em?: string
+          criado_por?: string | null
+          empresa_id: string
+          id?: string
+          nome: string
+          observacoes?: string | null
+          percentual?: number | null
+          posto_cnpj?: string | null
+          produtos?: string[] | null
+          provedor?: string | null
+          status?: string
+          tipo: string
+          valor_por_litro?: number | null
+          vigencia_fim?: string | null
+          vigencia_inicio: string
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          base?: string
+          ciclo_tipo?: string
+          criado_em?: string
+          criado_por?: string | null
+          empresa_id?: string
+          id?: string
+          nome?: string
+          observacoes?: string | null
+          percentual?: number | null
+          posto_cnpj?: string | null
+          produtos?: string[] | null
+          provedor?: string | null
+          status?: string
+          tipo?: string
+          valor_por_litro?: number | null
+          vigencia_fim?: string | null
+          vigencia_inicio?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rebate_contratos_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rebate_faixas: {
+        Row: {
+          ate: number | null
+          contrato_id: string
+          de: number
+          id: string
+          ordem: number
+          percentual: number | null
+          valor_por_litro: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          ate?: number | null
+          contrato_id: string
+          de?: number
+          id?: string
+          ordem?: number
+          percentual?: number | null
+          valor_por_litro?: number | null
+        }
+        Update: {
+          ate?: number | null
+          contrato_id?: string
+          de?: number
+          id?: string
+          ordem?: number
+          percentual?: number | null
+          valor_por_litro?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rebate_faixas_contrato_id_fkey"
+            columns: ["contrato_id"]
+            isOneToOne: false
+            referencedRelation: "rebate_contratos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rebate_metas: {
+        Row: {
+          ano: number
+          contrato_id: string
+          criado_em: string
+          id: string
+          meta_valor: number | null
+          meta_volume: number | null
+          periodicidade: string
+          periodo: number
+        }
+        ComputedFields: never
+        Insert: {
+          ano: number
+          contrato_id: string
+          criado_em?: string
+          id?: string
+          meta_valor?: number | null
+          meta_volume?: number | null
+          periodicidade: string
+          periodo: number
+        }
+        Update: {
+          ano?: number
+          contrato_id?: string
+          criado_em?: string
+          id?: string
+          meta_valor?: number | null
+          meta_volume?: number | null
+          periodicidade?: string
+          periodo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rebate_metas_contrato_id_fkey"
+            columns: ["contrato_id"]
+            isOneToOne: false
+            referencedRelation: "rebate_contratos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       empresas: {
         Row: {
           id: string;
@@ -5472,6 +5728,82 @@ export interface Database {
       };
     };
     Functions: {
+      // Etapa 2A/2B (06/12/2026) — termômetro de rebate, apuração e Saving na veia.
+      apurar_rebate: {
+        Args: { p_contrato_id: string; p_fim: string; p_inicio: string }
+        Returns: {
+          atualizado_em: string
+          ciclo_fim: string
+          ciclo_inicio: string
+          contrato_id: string
+          criado_em: string
+          fatura_ref: string | null
+          id: string
+          origem: string
+          rebate_calculado: number
+          rebate_oficial: number | null
+          status: string
+          valor_base: number
+          volume: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "rebate_apuracoes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      apurar_rebates_do_dia: { Args: { p_data_ref?: string }; Returns: number }
+      ciclos_decendiais: {
+        Args: { p_mes: string }
+        Returns: {
+          ciclo: number
+          fim: string
+          inicio: string
+        }[]
+      }
+      cliente_rebate_termometro: {
+        Args: { p_data_ref?: string; p_empresa_id: string; p_escopo?: string }
+        Returns: {
+          contrato_id: string
+          contrato_nome: string
+          dias_restantes: number
+          falta_valor: number
+          falta_volume: number
+          meta_valor: number
+          meta_volume: number
+          pct_meta: number
+          periodicidade: string
+          periodo_fim: string
+          periodo_inicio: string
+          projecao_valor: number
+          projecao_volume: number
+          rebate_estimado: number
+          valor: number
+          volume: number
+        }[]
+      }
+      cliente_saving_veia: {
+        Args: {
+          p_base_data?: string
+          p_data_fim: string
+          p_data_inicio: string
+          p_empresa_id: string
+          p_escopo?: string
+        }
+        Returns: {
+          categoria: string
+          litros: number
+          litros_com_bomba: number
+          mes: string
+          qtd_abastecimentos: number
+          qtd_bomba_estimada: number
+          qtd_bomba_real: number
+          valor_bomba: number
+          valor_pago_com_bomba: number
+        }[]
+      }
+      pode_ver_rebate: { Args: { p_empresa_id: string }; Returns: boolean }
       // Marca tour_onboarding_visto=true (Fase 24) só na linha do próprio
       // usuário (pelo e-mail do JWT) — SECURITY DEFINER porque não existe
       // policy de UPDATE pro usuário comum em usuarios_app.

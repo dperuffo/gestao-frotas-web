@@ -576,6 +576,9 @@ const menuAdministracao = [
   // Fase P0.5 — piso mínimo ANTT (Res. 5.867/2020), tabela nacional
   // importável via XLSX, só admin.
   { href: "/administracao/pisos-antt", label: "Piso Mínimo ANTT", icon: Scale },
+  // Etapa 2B (06/12/2026) — contratos de rebate, metas, apurações e carga do
+  // preço real de bomba/líquido. Só admin (time FNI).
+  { href: "/administracao/rebate", label: "Contratos de Rebate", icon: Percent },
   // Limites de tokens do Assistente FNI por plano e por cliente (22/11/2026), só admin.
   { href: "/administracao/limites-assistente", label: "Limites do Assistente", icon: Sparkles },
   // Fase Central-Avisos (28/07/2026) — pedido do Daniel: canal oficial pra
