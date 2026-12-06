@@ -1,6 +1,8 @@
-import { bloquearSeNaoAutorizado, CABECALHOS_DOCUMENTACAO } from "@/lib/acessoDocumentacao";
+import { redirect } from "next/navigation";
+import { bloquearSeNaoAutorizado, CABECALHOS_DOCUMENTACAO, perfilComLoginEMfa, PERFIS_DOCUMENTACAO_USO } from "@/lib/acessoDocumentacao";
 
-// Índice da documentação técnica. Protegido: login + MFA (aal2) + perfil admin.
+// Índice da documentação. Protegido: login + MFA (aal2). Admin vê os três
+// documentos; cliente e posto vão direto para a documentação de uso.
 export const dynamic = "force-dynamic";
 
 const INDICE = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
@@ -14,10 +16,15 @@ a.c:hover{border-color:#1d5fd1;box-shadow:0 2px 10px rgba(29,95,209,.12)}a.c b{c
 <img src="/logo-fni.png" alt="FNI — Fleet Network Intelligence">
 <h1>Documentação técnica</h1><p class="s">Área restrita ao time interno da FNI.</p>
 <a class="c" href="/documentacao/arquitetura"><b>Arquitetura FNI</b><span>Modelo C4: contexto, contêineres, componentes e código, com o recorte completo do PDV FNI.</span></a>
+<a class="c" href="/documentacao/uso"><b>Documentação de uso (clientes e postos)</b><span>Versão sem conteúdo interno, liberada para gestor e analista do cliente e para gestor, colaborador e caixa do posto. Gerada automaticamente a partir da funcional.</span></a>
 <a class="c" href="/documentacao/funcional"><b>Documentação funcional e de APIs</b><span>Fluxos de cada funcionalidade, API externa, rotas internas, RPCs, Edge Functions e integrações.</span></a>
 <p class="n">Acesso protegido por senha e MFA. <a href="/dashboard">Voltar ao painel</a></p></div></body></html>`;
 
 export async function GET() {
+  const perfil = await perfilComLoginEMfa();
+  if (perfil && perfil !== "admin" && (PERFIS_DOCUMENTACAO_USO as readonly string[]).includes(perfil)) {
+    redirect("/documentacao/uso");
+  }
   const bloqueio = await bloquearSeNaoAutorizado();
   if (bloqueio) return bloqueio;
   return new Response(INDICE, { headers: CABECALHOS_DOCUMENTACAO });

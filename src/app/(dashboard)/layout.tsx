@@ -399,6 +399,10 @@ const menuContaAjuda: ItemMenuLateral[] = [
   // FNI) tira-dúvidas de uso — reduz dependência de time comercial/
   // treinamento humano num produto self-service.
   { href: "/treinamento", label: "Central de Treinamento", icon: GraduationCap },
+  // 06/12/2026 (pedido do Daniel) — documentação de uso para cliente e posto,
+  // sem o conteúdo interno (ver scripts/sincronizar-documentacao.mjs). Abre em
+  // nova aba (Route Handler com HTML próprio), com login + MFA.
+  { href: "/documentacao/uso", label: "Documentação de uso", icon: BookOpen, externo: true },
   { href: "/chamados", label: "Chamados", icon: Ticket },
   // Fase Central-Avisos-Por-Empresa (04/08/2026) — some pro admin (filtro
   // em itensContaAjuda abaixo, mesma exceção de /assinatura e /avaliar): ele
@@ -517,6 +521,10 @@ const menuPostoContaAjuda: ItemMenuLateral[] = [
   { href: "/assinatura", label: "Minha Assinatura", icon: CreditCard },
   { href: "/avaliar", label: "Avaliar Plataforma", icon: Star },
   { href: "/treinamento", label: "Central de Treinamento", icon: GraduationCap },
+  // 06/12/2026 (pedido do Daniel) — documentação de uso para cliente e posto,
+  // sem o conteúdo interno (ver scripts/sincronizar-documentacao.mjs). Abre em
+  // nova aba (Route Handler com HTML próprio), com login + MFA.
+  { href: "/documentacao/uso", label: "Documentação de uso", icon: BookOpen, externo: true },
   { href: "/chamados", label: "Chamados", icon: Ticket },
   // Fase Central-Avisos-Por-Empresa (04/08/2026) — mesmo item do lado Frota.
   { href: "/central-avisos/gerenciar", label: "Meus Avisos", icon: Megaphone },

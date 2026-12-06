@@ -31,7 +31,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-import { bloquearSeNaoAutorizado } from "./acessoDocumentacao";
+import { bloquearSeNaoAutorizado, PERFIS_DOCUMENTACAO_USO } from "./acessoDocumentacao";
 
 const base: Cenario = {
   user: { id: "u1" },
@@ -73,5 +73,38 @@ describe("bloquearSeNaoAutorizado (documentação técnica)", () => {
 
   it("admin com senha e MFA (aal2) passa", async () => {
     expect(await bloquearSeNaoAutorizado()).toBeNull();
+  });
+});
+
+describe("documentação de uso (cliente e posto)", () => {
+  beforeEach(() => {
+    redirectMock.mockClear();
+    cenario = { ...base };
+  });
+
+  it("cliente e posto passam com senha e MFA", async () => {
+    for (const perfil of ["admin", "gestor_frota", "analista", "posto", "colaborador", "caixa"]) {
+      cenario.perfil = perfil;
+      expect(await bloquearSeNaoAutorizado(PERFIS_DOCUMENTACAO_USO)).toBeNull();
+    }
+  });
+
+  it("outros perfis e usuário sem perfil recebem 403", async () => {
+    for (const perfil of ["motorista", "visitante", null]) {
+      cenario.perfil = perfil;
+      const r = await bloquearSeNaoAutorizado(PERFIS_DOCUMENTACAO_USO);
+      expect(r?.status).toBe(403);
+    }
+  });
+
+  it("continua exigindo MFA", async () => {
+    cenario.perfil = "gestor_frota";
+    cenario.fatorVerificado = false;
+    await expect(bloquearSeNaoAutorizado(PERFIS_DOCUMENTACAO_USO)).rejects.toThrow("REDIRECT:/mfa-setup");
+  });
+
+  it("a documentação completa segue só para admin", async () => {
+    cenario.perfil = "gestor_frota";
+    expect((await bloquearSeNaoAutorizado())?.status).toBe(403);
   });
 });
