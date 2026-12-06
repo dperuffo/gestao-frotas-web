@@ -86,6 +86,8 @@ export const HREF_FUNCIONALIDADE: Record<string, string> = {
   // linha na matriz). Seed na migration permissoes_funcionalidades_pdv_ajustes_negados_e_outras.
   "/abastecimentos-negados": "aba_abastecimentos_negados",
   "/ajustes-pdv": "aba_ajustes_pdv",
+  // Etapa 3 (06/12/2026) — mesma permissão da lista de abastecimentos.
+  "/auditoria-hodometro": "aba_abastecimentos",
   "/abastecimentos-sem-motorista": "aba_abastecimentos_sem_motorista",
   "/jornada-motoristas": "aba_jornada_motoristas",
   "/pdv-metricas": "aba_pdv_metricas",

@@ -5783,6 +5783,54 @@ export interface Database {
           volume: number
         }[]
       }
+      cliente_auditoria_hodometro: {
+        Args: {
+          p_data_fim: string
+          p_data_inicio: string
+          p_empresa_id: string
+          p_escopo?: string
+        }
+        Returns: {
+          classificacao: string
+          data_abastecimento: string
+          diferenca_km: number | null
+          empresa_id: string
+          foto_path: string | null
+          hodometro_anterior: number | null
+          hodometro_digitado: number
+          hodometro_ocr: number | null
+          id: number
+          km_por_litro: number | null
+          km_rodados: number | null
+          litros: number | null
+          motorista_nome: string | null
+          ocr_confianca: number | null
+          placa: string | null
+          posto_nome: string | null
+          revisado_em: string | null
+          revisado_por: string | null
+          revisao: string | null
+          revisao_obs: string | null
+          tolerancia_km: number
+        }[]
+      }
+      revisar_auditoria_hodometro: {
+        Args: {
+          p_abastecimento_pdv_id: number
+          p_obs?: string
+          p_revisao: string
+        }
+        Returns: Json
+      }
+      registrar_evidencia_hodometro_pdv: {
+        Args: {
+          p_abastecimento_pdv_id: number
+          p_confianca?: number
+          p_foto_path: string
+          p_hodometro_ocr?: number
+        }
+        Returns: Json
+      }
       cliente_saving_postos_sem_preco: {
         Args: {
           p_base_data?: string

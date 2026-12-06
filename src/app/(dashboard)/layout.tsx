@@ -70,6 +70,7 @@ import {
   CircleDot,
   Brain,
   Target,
+  Camera,
 } from "lucide-react";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
@@ -230,6 +231,9 @@ const menuRoteirizacaoAbastecimento: ItemMenuLateral[] = [
   { href: "/abastecimentos-negados", label: "Abastecimentos Negados (PDV)", icon: ShieldAlert },
   // #100 (04/10/2026) — pedidos de ajuste de abastecimentos PDV, aprovados pela contraparte.
   { href: "/ajustes-pdv", label: "Pedidos de Ajuste (PDV)", icon: ClipboardCheck },
+  // Etapa 3 (06/12/2026) — auditoria de hodômetro por foto: compara o que o
+  // motorista digitou com a leitura da foto do painel feita no app (PDV).
+  { href: "/auditoria-hodometro", label: "Auditoria de Hodômetro (PDV)", icon: Camera },
   // Fase 27.120 — regras que balizam abastecimentos feitos em postos ou
   // soluções de automação/meios de pagamento integrados via API (Hub de
   // Integrações). Primeiro tipo implementado: Vínculo Motorista ↔ Veículo.
