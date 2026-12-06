@@ -78,7 +78,12 @@ export function GrupoMenuLateral({
   // aplicada aqui, na hora de desenhar, para valer para todos os grupos sem
   // depender da ordem em que cada lista foi escrita em layout.tsx.
   // localeCompare em pt-BR ignora acentos e maiúsculas ("Índice" fica junto do "I").
-  const itensOrdenados = [...itens].sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" }));
+  // Exceção: o Dashboard fica sempre em primeiro (é a tela de entrada).
+  const itensOrdenados = [...itens].sort((a, b) => {
+    if (a.href === "/dashboard") return -1;
+    if (b.href === "/dashboard") return 1;
+    return a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" });
+  });
 
   return (
     <GrupoRetratil
