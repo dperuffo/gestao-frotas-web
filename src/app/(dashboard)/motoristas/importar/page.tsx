@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CabecalhoPagina } from "@/components/CabecalhoPagina";
+import { CartaoModeloPlanilha } from "@/components/CartaoModeloPlanilha";
 import { ImportForm } from "./_components/ImportForm";
 
 export default function ImportarMotoristasPage() {
@@ -8,11 +9,6 @@ export default function ImportarMotoristasPage() {
       <CabecalhoPagina
         titulo="Importar Motoristas em Lote"
         descricao="Envie uma planilha Excel (.xlsx) para cadastrar vários motoristas de uma vez."
-        acoes={
-          <Link href="/motoristas/importar/modelo" className="btn-secondary">
-            Baixar modelo (Excel)
-          </Link>
-        }
       />
 
       <div className="mb-6 card p-4 text-sm text-slate-600 dark:text-slate-300">
@@ -25,6 +21,16 @@ export default function ImportarMotoristasPage() {
           centro de custo já cadastrado) são opcionais.
         </p>
       </div>
+
+      <CartaoModeloPlanilha
+        titulo="Comece pelo modelo de planilha de motoristas"
+        href="/motoristas/importar/modelo"
+        descricao={
+          <>
+            Baixe o modelo, preencha uma linha por motorista e envie no formulário abaixo. Obrigatórias: <b>nome completo</b>, <b>CPF</b> e <b>CNPJ do cliente</b>.
+          </>
+        }
+      />
 
       <ImportForm />
 

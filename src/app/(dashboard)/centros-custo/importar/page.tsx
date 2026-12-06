@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CabecalhoPagina } from "@/components/CabecalhoPagina";
+import { CartaoModeloPlanilha } from "@/components/CartaoModeloPlanilha";
 import { ImportForm } from "./_components/ImportForm";
 
 export default function ImportarCentrosCustoPage() {
@@ -8,11 +9,6 @@ export default function ImportarCentrosCustoPage() {
       <CabecalhoPagina
         titulo="Importar Centros de Custo em Lote"
         descricao="Envie uma planilha Excel (.xlsx) para cadastrar vários centros de custo de uma vez."
-        acoes={
-          <Link href="/centros-custo/importar/modelo" className="btn-secondary">
-            Baixar modelo (Excel)
-          </Link>
-        }
       />
 
       <div className="mb-6 card p-4 text-sm text-slate-600 dark:text-slate-300">
@@ -23,6 +19,16 @@ export default function ImportarCentrosCustoPage() {
           opcionais.
         </p>
       </div>
+
+      <CartaoModeloPlanilha
+        titulo="Comece pelo modelo de planilha de centros de custo"
+        href="/centros-custo/importar/modelo"
+        descricao={
+          <>
+            Baixe o modelo, preencha uma linha por centro de custo e envie no formulário abaixo. Obrigatórias: <b>nome</b> e <b>CNPJ do cliente</b>.
+          </>
+        }
+      />
 
       <ImportForm />
 

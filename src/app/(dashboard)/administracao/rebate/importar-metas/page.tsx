@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { CabecalhoPagina } from "@/components/CabecalhoPagina";
+import { CartaoModeloPlanilha } from "@/components/CartaoModeloPlanilha";
 import { createClient } from "@/lib/supabase/server";
 import { perfilDoUsuarioAtual } from "@/lib/dadosUsuarioCache";
 import { BotaoVoltar } from "../../../_components/BotaoVoltar";
@@ -27,11 +27,6 @@ export default async function ImportarMetasRebatePage() {
       <CabecalhoPagina
         titulo="Importar metas de rebate"
         descricao="Cadastre ou atualize várias metas de uma vez. Reenviar a mesma meta substitui o valor."
-        acoes={
-          <Link href="/administracao/rebate/importar-metas/modelo" className="btn-secondary">
-            Baixar modelo (Excel)
-          </Link>
-        }
       />
       <div className="mb-6 card p-4 text-sm text-slate-600 dark:text-slate-300">
         <p>
@@ -40,6 +35,16 @@ export default async function ImportarMetasRebatePage() {
           <code>meta_litros</code>, <code>meta_reais</code> ou as duas.
         </p>
       </div>
+      <CartaoModeloPlanilha
+        titulo="Comece pelo modelo de planilha de metas"
+        href="/administracao/rebate/importar-metas/modelo"
+        descricao={
+          <>
+            Baixe o modelo, preencha uma linha por meta e envie no formulário abaixo. Obrigatórias: <b>CNPJ do cliente</b>, <b>contrato</b>, <b>periodicidade</b> e <b>ano</b>, mais a meta em litros e/ou em R$.
+          </>
+        }
+      />
+
       <ImportacaoForm acao={importarMetasRebate} colunas={COLUNAS} rotuloBotao="Importar metas" rotuloItem="Meta" />
     </div>
   );

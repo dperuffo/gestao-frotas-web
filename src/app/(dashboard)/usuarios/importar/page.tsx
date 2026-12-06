@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CabecalhoPagina } from "@/components/CabecalhoPagina";
+import { CartaoModeloPlanilha } from "@/components/CartaoModeloPlanilha";
 import { createClient } from "@/lib/supabase/server";
 import { ImportForm } from "./_components/ImportForm";
 import { perfilDoUsuarioAtual } from "@/lib/dadosUsuarioCache";
@@ -28,11 +29,6 @@ export default async function ImportarUsuariosPage() {
       <CabecalhoPagina
         titulo="Importar Usuários em Lote"
         descricao="Envie uma planilha Excel (.xlsx) para cadastrar vários usuários de uma vez. Cada linha vira um convite por e-mail, igual ao cadastro individual."
-        acoes={
-          <Link href="/usuarios/importar/modelo" className="btn-secondary">
-            Baixar modelo (Excel)
-          </Link>
-        }
       />
 
       <div className="mb-6 card p-4 text-sm text-slate-600 dark:text-slate-300">
@@ -44,6 +40,16 @@ export default async function ImportarUsuariosPage() {
           <code>segmento</code> (Frota ou Revenda) são opcionais.
         </p>
       </div>
+
+      <CartaoModeloPlanilha
+        titulo="Comece pelo modelo de planilha de usuários"
+        href="/usuarios/importar/modelo"
+        descricao={
+          <>
+            Baixe o modelo, preencha uma linha por usuário e envie no formulário abaixo. Obrigatórias: <b>nome</b>, <b>e-mail</b>, <b>perfil</b> e <b>CNPJ do cliente</b>.
+          </>
+        }
+      />
 
       <ImportForm />
 

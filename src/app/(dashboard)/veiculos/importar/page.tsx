@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CabecalhoPagina } from "@/components/CabecalhoPagina";
+import { CartaoModeloPlanilha } from "@/components/CartaoModeloPlanilha";
 import { ImportForm } from "./_components/ImportForm";
 
 export default function ImportarVeiculosPage() {
@@ -8,11 +9,6 @@ export default function ImportarVeiculosPage() {
       <CabecalhoPagina
         titulo="Importar Veículos em Lote"
         descricao="Envie uma planilha Excel (.xlsx) para cadastrar vários veículos de uma vez."
-        acoes={
-          <Link href="/veiculos/importar/modelo" className="btn-secondary">
-            Baixar modelo (Excel)
-          </Link>
-        }
       />
 
       <div className="mb-6 card p-4 text-sm text-slate-600 dark:text-slate-300">
@@ -33,6 +29,16 @@ export default function ImportarVeiculosPage() {
           no Patrimônio) são opcionais.
         </p>
       </div>
+
+      <CartaoModeloPlanilha
+        titulo="Comece pelo modelo de planilha de veículos"
+        href="/veiculos/importar/modelo"
+        descricao={
+          <>
+            Baixe o modelo, preencha uma linha por veículo e envie no formulário abaixo. Obrigatórias: <b>placa</b> e <b>CNPJ do cliente</b>.
+          </>
+        }
+      />
 
       <ImportForm />
 

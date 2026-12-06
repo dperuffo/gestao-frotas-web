@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CabecalhoPagina } from "@/components/CabecalhoPagina";
+import { CartaoModeloPlanilha } from "@/components/CartaoModeloPlanilha";
 import { createClient } from "@/lib/supabase/server";
 import { ImportForm } from "./_components/ImportForm";
 
@@ -22,15 +23,18 @@ export default async function ImportarPostosPage() {
           (upsert) e não altera se o gestor bloqueou o posto para abastecimento — esse bloqueio é
           feito manualmente na tela de cada posto e é preservado entre importações.
         </p>
-        <p className="mt-2">
-          Se a origem não for a integração Pró-Frotas, também aceitamos o{" "}
-          <Link href="/postos/importar/modelo-padrao" className="text-frota-600 hover:underline">
-            modelo padrão de planilha
-          </Link>{" "}
-          (cabeçalho por nome de coluna, só o CNPJ é obrigatório) — baixe, preencha com o layout
-          do seu sistema e envie normalmente abaixo.
-        </p>
       </div>
+
+      <CartaoModeloPlanilha
+        titulo="Não usa a integração Pró-Frotas? Use o modelo padrão de planilha"
+        href="/postos/importar/modelo-padrao"
+        rotuloBotao="Baixar modelo padrão (.xlsx)"
+        descricao={
+          <>
+            Baixe o modelo, preencha com a rede de postos do seu sistema e envie no formulário abaixo. As colunas são lidas pelo nome do cabeçalho; só o <b>CNPJ</b> é obrigatório.
+          </>
+        }
+      />
 
       <ImportForm empresas={empresas ?? []} />
 

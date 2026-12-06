@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CabecalhoPagina } from "@/components/CabecalhoPagina";
+import { CartaoModeloPlanilha } from "@/components/CartaoModeloPlanilha";
 import { createClient } from "@/lib/supabase/server";
 import { ImportForm } from "./_components/ImportForm";
 import { BotaoExcluirPiso } from "./_components/BotaoExcluirPiso";
@@ -37,10 +38,15 @@ export default async function PisosAnttPage() {
       <CabecalhoPagina
         titulo="Piso Mínimo ANTT"
         descricao="Res. ANTT 5.867/2020 — piso = distância (km) × coeficiente de deslocamento + coeficiente de carga/descarga, por tipo de carga e nº de eixos."
-        acoes={
-          <a href="/administracao/pisos-antt/modelo" className="btn-secondary text-sm">
-            Baixar modelo .xlsx
-          </a>
+      />
+
+      <CartaoModeloPlanilha
+        titulo="Comece pelo modelo de planilha do piso ANTT"
+        href="/administracao/pisos-antt/modelo"
+        descricao={
+          <>
+            Baixe o modelo, preencha uma linha por tipo de carga e número de eixos e envie no formulário abaixo.
+          </>
         }
       />
 

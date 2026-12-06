@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CabecalhoPagina } from "@/components/CabecalhoPagina";
+import { CartaoModeloPlanilha } from "@/components/CartaoModeloPlanilha";
 import { ImportForm } from "./_components/ImportForm";
 
 export default function ImportarAbastecimentosPage() {
@@ -8,11 +9,6 @@ export default function ImportarAbastecimentosPage() {
       <CabecalhoPagina
         titulo="Importar Abastecimentos em Lote"
         descricao="Para clientes que ainda não têm integração automática com o meio de pagamento (ex: PróFrotas). Outras integrações estão previstas para o futuro."
-        acoes={
-          <Link href="/abastecimentos/importar/modelo" className="btn-secondary">
-            Baixar modelo (Excel)
-          </Link>
-        }
       />
 
       <div className="mb-6 card p-4 text-sm text-slate-600 dark:text-slate-300">
@@ -27,6 +23,16 @@ export default function ImportarAbastecimentosPage() {
           <code>posto_uf</code>) são opcionais.
         </p>
       </div>
+
+      <CartaoModeloPlanilha
+        titulo="Comece pelo modelo de planilha de abastecimentos"
+        href="/abastecimentos/importar/modelo"
+        descricao={
+          <>
+            Baixe o modelo, preencha uma linha por abastecimento e envie no formulário abaixo. Obrigatórias: <b>CNPJ do cliente</b>, <b>nome</b> e <b>CPF do motorista</b>.
+          </>
+        }
+      />
 
       <ImportForm />
 
