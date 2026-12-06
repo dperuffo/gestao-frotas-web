@@ -73,15 +73,22 @@ export function GrupoMenuLateral({
 }) {
   if (itens.length === 0) return null;
 
+  // 06/12/2026 (pedido do Daniel) — dentro de cada grupo, os itens aparecem em
+  // ordem alfabética, nas três visões (cliente, posto e admin). A ordem é
+  // aplicada aqui, na hora de desenhar, para valer para todos os grupos sem
+  // depender da ordem em que cada lista foi escrita em layout.tsx.
+  // localeCompare em pt-BR ignora acentos e maiúsculas ("Índice" fica junto do "I").
+  const itensOrdenados = [...itens].sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" }));
+
   return (
     <GrupoRetratil
       titulo={titulo}
-      hrefs={itens.filter((i) => !i.externo).map((i) => i.href)}
+      hrefs={itensOrdenados.filter((i) => !i.externo).map((i) => i.href)}
       dataTourTitulo={dataTourTitulo}
       primeiro={primeiro}
     >
       <ul className="space-y-1">
-        {itens.map((item) => {
+        {itensOrdenados.map((item) => {
           // Só itens que o grupo recebeu no mapa de badges têm bolinha; o
           // número em si é atualizado no navegador (<ProvedorBadgesMenu>).
           const temBadge = !!badges && item.href in badges;
