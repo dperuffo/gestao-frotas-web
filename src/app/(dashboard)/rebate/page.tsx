@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CabecalhoPagina } from "@/components/CabecalhoPagina";
 import { createClient } from "@/lib/supabase/server";
 import { obterUsuarioAtual } from "@/lib/supabase/usuarioAtual";
@@ -16,7 +17,10 @@ import { CartaoTermometro, type LinhaTermometro } from "./_components/CartaoTerm
 
 // Etapa 2C (06/12/2026) — tela do CLIENTE: termômetro de rebate (quanto
 // falta para a meta do ciclo, mês, trimestre e ano), histórico das apurações
-// e Saving na veia (preço de bomba x preço pago). Os números vêm das mesmas
+// e Saving na veia (preço de bomba x preço pago). O preço de bomba é o da
+// planilha de preços dos postos que o PRÓPRIO CLIENTE carrega em Postos >
+// Importar preços (historico_precos), válido na data de cada abastecimento;
+// o preço pago é o negociado com o posto. Os números vêm das mesmas
 // funções do banco usadas pela API e pelo PWA (cliente_rebate_termometro e
 // cliente_saving_veia), então batem entre si.
 //
@@ -110,10 +114,9 @@ export default async function RebateClientePage({ searchParams }: { searchParams
   const savingPorMes = agruparSaving(savingLinhas, (l) => l.mes.slice(0, 7)).sort((a, b) => a.chave.localeCompare(b.chave));
   const savingPorProduto = agruparSaving(savingLinhas, (l) => l.categoria).sort((a, b) => b.saving - a.saving);
   const maiorSavingMes = Math.max(1, ...savingPorMes.map((m) => Math.abs(m.saving)));
-  const pctBombaReal =
-    totalSaving && totalSaving.qtdBombaReal + totalSaving.qtdBombaEstimada > 0
-      ? (totalSaving.qtdBombaReal / (totalSaving.qtdBombaReal + totalSaving.qtdBombaEstimada)) * 100
-      : 0;
+  // Cobertura: parte dos litros cujo posto tem preço de bomba na planilha do
+  // cliente até a data do abastecimento. Sem preço, o litro fica fora do saving.
+  const pctCobertura = totalSaving && totalSaving.litros > 0 ? (totalSaving.litrosComBomba / totalSaving.litros) * 100 : 0;
 
   return (
     <div className="space-y-6">
@@ -238,8 +241,8 @@ export default async function RebateClientePage({ searchParams }: { searchParams
           <section className="card p-6">
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Saving na veia</h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Diferença entre o preço de bomba do posto e o preço que você pagou, de {formatarDataBr(inicioSaving)} a {formatarDataBr(hoje)}, pela{" "}
-              {dataBase === "faturamento" ? "data de faturamento" : "data do abastecimento"}.
+              Diferença entre o preço de bomba do posto (da sua planilha de preços, válido no dia de cada abastecimento) e o preço negociado que você
+              pagou, de {formatarDataBr(inicioSaving)} a {formatarDataBr(hoje)}, pela {dataBase === "faturamento" ? "data de faturamento" : "data do abastecimento"}.
             </p>
 
             {savingRes.error && (
@@ -273,16 +276,20 @@ export default async function RebateClientePage({ searchParams }: { searchParams
                     <p className="text-xs text-slate-500">{totalSaving.qtdAbastecimentos.toLocaleString("pt-BR")} abastecimentos</p>
                   </div>
                   <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/50">
-                    <p className="text-xs text-slate-500">Preço de bomba real</p>
-                    <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{pctBombaReal.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%</p>
-                    <p className="text-xs text-slate-500">o resto usa a bomba estimada pelo histórico do posto</p>
+                    <p className="text-xs text-slate-500">Litros com preço de bomba</p>
+                    <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{pctCobertura.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%</p>
+                    <p className="text-xs text-slate-500">postos com preço na sua planilha de preços</p>
                   </div>
                 </div>
 
-                {pctBombaReal < 50 && (
+                {pctCobertura < 90 && (
                   <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                    A maior parte do saving usa a bomba estimada (último preço à vista do posto no histórico). O número fica mais preciso quando a FNI carrega o
-                    preço de bomba real dos abastecimentos.
+                    {(100 - pctCobertura).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% dos litros ficaram fora do saving porque o posto não tinha preço
+                    de bomba na sua planilha até a data do abastecimento. Para incluir esses litros, mantenha a planilha de preços dos postos atualizada em{" "}
+                    <Link href="/postos/importar-precos" className="font-medium underline">
+                      Postos › Importar preços
+                    </Link>
+                    .
                   </p>
                 )}
 

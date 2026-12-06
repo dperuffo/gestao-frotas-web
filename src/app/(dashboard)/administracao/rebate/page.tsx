@@ -32,9 +32,6 @@ export default async function RebatePage() {
             <Link href="/administracao/rebate/importar-metas" className="btn-secondary text-sm">
               Importar metas
             </Link>
-            <Link href="/administracao/rebate/importar-precos" className="btn-secondary text-sm">
-              Importar preço bomba/líquido
-            </Link>
             <Link href="/administracao/rebate/novo" className="btn-primary text-sm">
               + Novo contrato
             </Link>

@@ -7,8 +7,9 @@ import { ESCOPO_REBATE_READ } from "@/lib/apiKeys";
 // rota /api/integracoes/rebate, e também sempre restrito à empresa da chave.
 //
 // GET /api/integracoes/saving-veia?inicio=AAAA-MM-DD&fim=AAAA-MM-DD&base_data=transacao|faturamento
-// Cada linha diz quantos abastecimentos tiveram bomba real (importada) e
-// quantos usaram a bomba estimada pelo histórico do posto.
+// O preço de bomba é o da planilha de preços dos postos carregada pelo
+// cliente (válido na data do abastecimento). "litros" - "litros_com_bomba"
+// = litros de postos sem preço na planilha, que ficam fora do saving.
 export const runtime = "nodejs";
 
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
