@@ -10,6 +10,12 @@ const moeda3 = (v: number) => v.toLocaleString("pt-BR", { style: "currency", cur
 const num0 = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
 const sinal = (v: number | null, suf = "%") => (v == null ? null : `${v > 0 ? "+" : ""}${v.toFixed(1).replace(".", ",")}${suf}`);
 
+function rotuloMes(iso: string) {
+  const [a, m] = iso.split("-");
+  const nomes = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  return `${nomes[Number(m) - 1]}/${a}`;
+}
+
 function subAnp(d: number | null) {
   const s = sinal(d);
   return s ? `${s} vs ANP` : "sem referência ANP";
@@ -23,17 +29,17 @@ function subMes(f: ResumoFamilia) {
 }
 
 // Painel do CLIENTE: famílias Otto e Diesel do mês selecionado, escopo da empresa/grupo escolhido.
-export function FamiliasCombustivelCliente({ linhas, mesSel, mesAnt }: { linhas: LinhaFamilia[]; mesSel: string; mesAnt: string }) {
+export function FamiliasCombustivelCliente({ linhas, mesSel, mesAnt, semCard = false }: { linhas: LinhaFamilia[]; mesSel: string; mesAnt: string; semCard?: boolean }) {
   const k = calcularFamilias(linhas, mesSel, mesAnt);
   const { otto, diesel } = k;
   if (otto.litros === 0 && diesel.litros === 0) return null;
   const par = k.paridadeEtanolGasolina;
 
   return (
-    <div className="card space-y-5 p-4">
+    <div className={semCard ? "mt-4 space-y-5 border-t border-slate-200 pt-4 dark:border-slate-700" : "card space-y-5 p-4"}>
       <div>
         <h2 className="text-base font-semibold">Famílias de combustível</h2>
-        <p className="text-xs text-slate-500">Preços médios ponderados por litro, no mês selecionado.</p>
+        <p className="text-xs text-slate-500">Seus abastecimentos em {rotuloMes(mesSel)} · preços médios ponderados por litro.</p>
       </div>
 
       {otto.litros > 0 && (
@@ -73,21 +79,29 @@ export function FamiliasCombustivelCliente({ linhas, mesSel, mesAnt }: { linhas:
 // Server component: busca os dados (mês selecionado + anterior) e renderiza.
 
 export async function FamiliasCombustivelClienteServidor({
-  supabase, usuarioId, empresaId, escopo, indAno, indMes,
+  supabase, usuarioId, empresaId, escopo = "empresa", indAno, indMes, semCard = false,
 }: {
-  supabase: SupabaseClient<Database>; usuarioId: string; empresaId: string; escopo: "empresa" | "grupo"; indAno: number; indMes: number;
+  supabase: SupabaseClient<Database>; usuarioId: string; empresaId: string; escopo?: "empresa" | "grupo";
+  // Sem indAno/indMes: usa o mês MAIS RECENTE com abastecimento (últimos 3 meses).
+  indAno?: number; indMes?: number; semCard?: boolean;
 }) {
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const ini = new Date(indAno, indMes - 2, 1); // mês anterior (indMes é 1-based)
-  const fim = new Date(indAno, indMes, 0); // último dia do mês selecionado
+  const hoje = new Date();
+  const auto = indAno == null || indMes == null;
+  const ano = auto ? hoje.getFullYear() : indAno!;
+  const mes = auto ? hoje.getMonth() + 1 : indMes!; // 1-based
+  const ini = new Date(ano, mes - (auto ? 3 : 2), 1);
+  const fim = new Date(ano, mes, 0);
   const { data } = await rpcCacheado(supabase, usuarioId, "cliente_familias_combustivel", {
     p_empresa_id: empresaId, p_escopo: escopo, p_data_inicio: iso(ini), p_data_fim: iso(fim),
   });
-  return (
-    <FamiliasCombustivelCliente
-      linhas={(data ?? []) as unknown as LinhaFamilia[]}
-      mesSel={iso(new Date(indAno, indMes - 1, 1))}
-      mesAnt={iso(ini)}
-    />
-  );
+  const linhas = (data ?? []) as unknown as LinhaFamilia[];
+  let mesSel = iso(new Date(ano, mes - 1, 1));
+  if (auto) {
+    const meses = Array.from(new Set(linhas.map((l) => l.mes))).sort();
+    if (meses.length === 0) return null;
+    mesSel = meses[meses.length - 1];
+  }
+  const [a, m] = mesSel.split("-").map(Number);
+  return <FamiliasCombustivelCliente linhas={linhas} mesSel={mesSel} mesAnt={iso(new Date(a, m - 2, 1))} semCard={semCard} />;
 }

@@ -17,6 +17,8 @@ import ModoComparativoLazy from "./_components/ModoComparativoLazy";
 import MapaDensidadeLazy from "./_components/MapaDensidadeLazy";
 import { AbasPainel } from "./_components/AbasPainel";
 import { IndicadoresCiclosCombustivel } from "./_components/IndicadoresCiclosCombustivel";
+import { FamiliasCombustivelClienteServidor } from "../dashboard/_components/FamiliasCombustivelCliente";
+import { obterUsuarioAtual } from "@/lib/supabase/usuarioAtual";
 import TendenciaSazonalidadeLazy from "./_components/TendenciaSazonalidadeLazy";
 import EvolucaoTemporalLazy from "./_components/EvolucaoTemporalLazy";
 import OperacionalLazy from "./_components/OperacionalLazy";
@@ -638,6 +640,14 @@ export default async function InteligenciaRedePage({
             sub="base: 100 L/sem × postos GF"
           />
         </div>
+        {!ehAdmin && empresaSelecionada && (
+          <FamiliasCombustivelClienteServidor
+            supabase={supabase}
+            usuarioId={(await obterUsuarioAtual()).data.user?.id ?? "anon"}
+            empresaId={empresaSelecionada}
+            semCard
+          />
+        )}
         {ehAdmin && (
           <IndicadoresCiclosCombustivel
             itens={precoPorCombustivel.map((p) => ({
