@@ -8698,6 +8698,14 @@ export interface Database {
         Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: { categoria: string; produto: string; litros: number; valor: number; qtd_abastecimentos: number; qtd_veiculos: number }[];
       };
+      cliente_familias_combustivel: {
+        Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
+        Returns: {
+          mes: string; familia: string; subfamilia: string; litros: number; valor: number;
+          litros_com_ref: number | null; valor_pago_com_ref: number | null; valor_ref: number | null;
+          litros_aditivado: number | null; qtd_abastecimentos: number; veiculos_familia: number | null;
+        }[];
+      };
       cliente_saving_anp: {
         Args: { p_empresa_id: string; p_data_inicio: string; p_data_fim: string; p_escopo?: "empresa" | "grupo"; };
         Returns: {

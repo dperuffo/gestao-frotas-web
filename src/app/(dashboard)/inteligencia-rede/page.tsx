@@ -638,14 +638,16 @@ export default async function InteligenciaRedePage({
             sub="base: 100 L/sem × postos GF"
           />
         </div>
-        <IndicadoresCiclosCombustivel
-          itens={precoPorCombustivel.map((p) => ({
-            combustivel: p.combustivel,
-            precoMedio: p.precoMedio,
-            qtdPostos: p.qtdPostos,
-            referencia: p.referencia,
-          }))}
-        />
+        {ehAdmin && (
+          <IndicadoresCiclosCombustivel
+            itens={precoPorCombustivel.map((p) => ({
+              combustivel: p.combustivel,
+              precoMedio: p.precoMedio,
+              qtdPostos: p.qtdPostos,
+              referencia: p.referencia,
+            }))}
+          />
+        )}
       </div>
 
       <AbasPainel

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { SecaoIndicadoresAvancados, FallbackAvancados } from "./_components/SecaoIndicadoresAvancados";
+import { FamiliasCombustivelClienteServidor } from "./_components/FamiliasCombustivelCliente";
 import { createClient } from "@/lib/supabase/server";
 import { rpcCacheado } from "@/lib/rpcCacheado";
 import { obterUsuarioAtual } from "@/lib/supabase/usuarioAtual";
@@ -1120,6 +1121,16 @@ export default async function DashboardPage({
                 </Link>
               </p>
             )}
+            <Suspense fallback={null}>
+              <FamiliasCombustivelClienteServidor
+                supabase={supabase}
+                usuarioId={usuarioId}
+                empresaId={empresaSelecionada}
+                escopo={escopo}
+                indAno={indAno}
+                indMes={indMes}
+              />
+            </Suspense>
             <Suspense fallback={<FallbackAvancados />}>
               <SecaoIndicadoresAvancados
                 promessa={promessaAvancados!}
