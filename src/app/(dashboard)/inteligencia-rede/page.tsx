@@ -16,6 +16,7 @@ import GraficoOportunidadesExpansaoLazy from "./_components/GraficoOportunidades
 import ModoComparativoLazy from "./_components/ModoComparativoLazy";
 import MapaDensidadeLazy from "./_components/MapaDensidadeLazy";
 import { AbasPainel } from "./_components/AbasPainel";
+import { IndicadoresCiclosCombustivel } from "./_components/IndicadoresCiclosCombustivel";
 import TendenciaSazonalidadeLazy from "./_components/TendenciaSazonalidadeLazy";
 import EvolucaoTemporalLazy from "./_components/EvolucaoTemporalLazy";
 import OperacionalLazy from "./_components/OperacionalLazy";
@@ -637,6 +638,14 @@ export default async function InteligenciaRedePage({
             sub="base: 100 L/sem × postos GF"
           />
         </div>
+        <IndicadoresCiclosCombustivel
+          itens={precoPorCombustivel.map((p) => ({
+            combustivel: p.combustivel,
+            precoMedio: p.precoMedio,
+            qtdPostos: p.qtdPostos,
+            referencia: p.referencia,
+          }))}
+        />
       </div>
 
       <AbasPainel
